@@ -83,7 +83,28 @@ $('endNav').onclick=stopNavigation;
 $('recenterNav').onclick=()=>{followGPS=true;driveCameraFollowing=true;if(navMarker){const p=navMarker.getLatLng();if(threeD&&driveCamera&&threeDReady){const route=routes[active];setDriveCamera(p,route?.points?.length>1?routeHeading(route.points,0):0);}else map.setView(p,16);}};
 map.on('dragstart',()=>{if(navWatch!==null)followGPS=false;});
 $('traffic').onclick=async()=>{status('Loading traffic incidents…');trafficLayer.clearLayers();try{const b=map.getBounds();const d=await request('/api/traffic?bbox='+encodeURIComponent([b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(',')));let n=0;for(const f of d.incidents){const g=f.geometry||{};if(g.type!=='Point'||!Array.isArray(g.coordinates))continue;L.circleMarker([g.coordinates[1],g.coordinates[0]],{radius:7,color:'#d43d38'}).bindPopup(document.createTextNode(f.description||'Traffic incident')).addTo(trafficLayer);n++;}status('Showing '+n+' traffic incident points.');}catch(e){status('Traffic unavailable: '+e.message);}};
-$('rail').onclick=async()=>{status('Loading official rail stops…');railLayer.clearLayers();try{const d=await request('/api/gtfs?feed='+encodeURIComponent($('feed').value));for(const s of d.stops)L.circleMarker([s.lat,s.lon],{radius:4,color:'#26825b',weight:1,fillOpacity:.75}).bindPopup(document.createTextNode(s.name)).addTo(railLayer);status('Loaded '+d.stops.length+' rail stops.');}catch(e){status('Rail feed unavailable: '+e.message);}};
+let boardingStation=null,railLoadToken=0;
+function railPopup(marker,station,feed){
+ const root=document.createElement('div');root.style.cssText='min-width:210px;max-width:285px;max-height:320px;overflow:auto;line-height:1.4';
+ const add=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;root.appendChild(el);return el;};
+ const title=add('strong',station.name);title.style.display='block';
+ const direct=boardingStation&&boardingStation.id!==station.id&&boardingStation.feed===feed;
+ const origin=direct?boardingStation:station;
+ if(direct)add('p','From '+origin.name+' → '+station.name);
+ const choose=add('button','Set as boarding station');choose.type='button';choose.style.cssText='margin:6px 4px 6px 0;padding:6px;cursor:pointer';
+ choose.onclick=()=>{boardingStation={...station,feed};marker.closePopup();status('Board at '+station.name+'. Tap another station on this network for direct rail guidance.');};
+ if(boardingStation){const clear=add('button','Clear boarding station');clear.type='button';clear.style.cssText='margin:6px 0;padding:6px;cursor:pointer';clear.onclick=()=>{boardingStation=null;marker.closePopup();status('Boarding station cleared.');};}
+ const result=add('div','Loading published rail directions…');marker.setPopupContent(root);
+ const query=new URLSearchParams({feed,station:origin.id});if(direct)query.set('to',station.id);
+ request('/api/gtfs?'+query).then(data=>{
+ result.replaceChildren();const line=(parent,tag,value)=>{const el=document.createElement(tag);el.textContent=value;parent.appendChild(el);return el;};
+ line(result,'p','Published service patterns, not live departures. Check station signs for changes.');
+ if(!data.directions.length)line(result,'p',direct?'No direct service found in this feed. A transfer may be needed.':'No boarding directions published for this station.');
+ for(const d of data.directions){const card=document.createElement('div');card.style.cssText='border-top:1px solid #ccc;padding:8px 0';line(card,'strong',d.line);line(card,'div','Towards '+d.direction);line(card,'div',d.platform?'Board at platform '+d.platform:'Platform not published — follow signs towards '+d.direction);line(card,'small','Next station: '+d.nextStation+(d.stops!==null?' · '+d.stops+' stop(s)':'')+(d.arrivalPlatform?' · Arrive at platform '+d.arrivalPlatform:''));result.appendChild(card);}
+ if(data.total>data.directions.length)line(result,'small','Showing '+data.directions.length+' of '+data.total+' published patterns.');
+ }).catch(e=>{result.textContent='Rail guidance unavailable: '+e.message;});
+}
+$('rail').onclick=async()=>{const token=++railLoadToken;const feed=$('feed').value;boardingStation=null;status('Loading official rail stations…');railLayer.clearLayers();try{const d=await request('/api/gtfs?feed='+encodeURIComponent(feed));if(token!==railLoadToken)return;for(const s of d.stops){const m=L.circleMarker([s.lat,s.lon],{radius:5,color:'#26825b',weight:1,fillOpacity:.8,bubblingMouseEvents:false}).bindPopup(document.createTextNode(s.name)).addTo(railLayer);m.on('popupopen',()=>railPopup(m,s,feed));}status('Loaded '+d.stops.length+' rail stops. Tap a station for platform and direction guidance.');}catch(e){if(token===railLoadToken)status('Rail feed unavailable: '+e.message);}};
 $('searchPanel').hidden=false;
 /* Press-kit features: language selector and local-only hazard draft. */
 const translations={
