@@ -1,0 +1,9 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from browser_config import browser_options
+p=Path(__file__).resolve().parents[1]
+with sync_playwright() as pw:
+ b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox']);page=b.new_page(viewport={'width':390,'height':844});errs=[];calls=[];page.on('pageerror',lambda e:errs.append(str(e)))
+ page.set_content((p/'amap-preview.html').read_text().replace('<script src="./assets/amap-preview.js"></script>',''))
+ page.evaluate("""()=>{location.hash='101.7,3.1,15';window.calls=[];const orig=document.head.append.bind(document.head);document.head.append=(el)=>{if(el.tagName==='SCRIPT'&&el.src.includes('sg-webapi.opnavi.com')){calls.push(el.src);window.AMap={Map:class{constructor(id,o){window.mapOptions=o} on(name,cb){cb()} setPitch(v){window.pitch=v} setFeatures(){} setShowBuildingBlock(){} zoomIn(){} zoomOut(){} destroy(){}}};el.onload();}else orig(el)}}""")
+ page.add_script_tag(path=str(p/'assets/amap-preview.js'));assert page.evaluate('calls.length')==0;assert page.locator('#map').is_hidden();page.locator('#key').fill('a'*32);page.locator('#code').fill('mock-security-code');page.locator('#approved').check();page.locator('button[type=submit]').click();page.wait_for_function('window.mapOptions');assert page.evaluate('calls.length')==1;assert page.evaluate('mapOptions.showOversea && mapOptions.pitch===0 && mapOptions.showBuildingBlock===false');assert page.evaluate('mapOptions.center.join(",")')=='101.7,3.1';assert page.locator('#map').is_visible();page.locator('#three').click();assert page.evaluate('pitch')==45;page.locator('#flat').click();assert page.evaluate('pitch')==0;assert not errs,errs;b.close();print('V35 AMap mock: no requests before explicit consent, Singapore load, flat/tilted controls passed')

@@ -1,0 +1,21 @@
+name: Web regression
+on: [workflow_dispatch, push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.js
+      - run: find assets netlify scripts -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: node scripts/stage-public.js
+      - run: node scripts/verify-public.js
+      - run: test -f dist/index.html && test ! -e dist/netlify && test ! -e dist/tests
+      - run: python3 tests/rc27-bootstrap.py && python3 tests/rc25-install.py && python3 tests/rc15-preview.py && python3 tests/rc19-extract.py
+      - run: python3 tests/rc67-terrain.py && python3 tests/rc68-detail.py
+      - run: python3 -m pip install rasterio numpy
+      - run: python3 tests/rc69-dem.py && python3 tests/rc71-dem.py && python3 tests/rc72-terrain-data.py

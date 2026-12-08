@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
+    <application android:label="Marauder’s Map" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false">
+        <meta-data android:name="com.amap.api.v2.apikey" android:value="${amapKey}" />
+        <activity android:name="com.amap.api.navi.AmapRouteActivity" android:exported="false" android:theme="@android:style/Theme.NoTitleBar" android:configChanges="orientation|keyboardHidden|screenSize|navigation" />
+        <activity android:name="com.amap.api.maps.offlinemap.OfflineMapActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".OfflineWorkspaceActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".OfflineHubActivity" android:exported="false" />
+        <activity android:name=".OfflineMapPreviewActivity" android:exported="false" />
+        <activity android:name=".SimulationActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="maraudersmap" android:host="drive" android:path="/"/></intent-filter>
+        </activity>
+    </application>
+</manifest>

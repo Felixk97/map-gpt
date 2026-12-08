@@ -1,0 +1,12 @@
+# 1.0 RC37 — Consolidated transfer and offline reliability development
+
+Amap integration remains deferred. This checkpoint does not require immediate user installation.
+
+- Published indoor transfer pathways are now presented in order before arrival, during transfers and at boarding, with the documented mode, waypoint, level, sign and published traversal estimate where available. Passengers may review the individual steps manually; indoor GPS does not claim a step has been completed. The next service and usual/published platform or bay are distinguished. No new station pathway data is invented. A wheelchair journey only receives the published step-free alternative when one exists; lift operation and continuous accessibility remain unverified.
+- Saved journey references preserve structured transfer pathways, the wheelchair preference and the corresponding alternative, so the published sequence can also be viewed in the offline reference interface. Invalid geometry does not draw a misleading connection across invalid coordinates. Existing saved journeys remain readable; old records may not contain structured pathways.
+- Older GPS readings cannot overwrite newer walking off-route or wrong-direction evidence.
+- Offline main-map selection favours the detailed section covering the current position (even within a mixed package). A failing route getter no longer blocks the saved map from opening. Late viewer-close callbacks cannot clear a replacement viewer, and manual selection invalidates pending online recovery.
+- Offline vector view coalesces identical pending viewport requests and limits the retained section cache to 16 entries and 64 MiB of known source bytes (not a guarantee of total decoded memory usage). Existing Canvas fallback remains.
+- Cache generation v126; cumulative installer supports RC18–RC37. One-shot QA command: `python3 scripts/test-consolidated.py --browser`.
+
+Validation in development: 204/204 Node regression cases; indoor transfer UI fixture, offline switching fixture, station directory fixture, native-frame startup fixture, 30 transit lifecycle cycles, detailed OSM XML extraction fixture; 12 pages, 62 cache resources and 186 references passed deployment preflight. Tests use synthetic data/fixtures, not live Malaysian driving or actual indoor pathway surveys. Full offline live navigation and rerouting, real MapLibre performance, nationwide hosting, toll data and production deployment remain incomplete or require external validation. No Amap calls, GitHub changes or Netlify deployment.

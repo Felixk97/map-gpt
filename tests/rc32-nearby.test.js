@@ -1,0 +1,19 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+const local=html.slice(html.indexOf('function cancelNearby(){'),html.indexOf("$('busRefBtn')"));
+const live=html.slice(html.indexOf('const queries={'),html.indexOf("document.querySelectorAll('.chip[data-kind]')"));
+function fixture({centre={lng:101.7,lat:3.1},snapshot=[],online=true}={}){
+ const markers=[],requests=[],elements={},messages=[],invalidated=[];let cleared=0;
+ function element(){return {textContent:'',children:[],replaceChildren(){this.children=[];this.textContent=''},append(x){this.children.push(x)},querySelectorAll(){return this.buttons??=[{},{}]}};}
+ const ctx={AbortController,setTimeout,clearTimeout,Number,Math,navigator:{onLine:online},mapReady:true,map:{getCenter:()=>centre,flyTo(){}},nearbyEpoch:0,nearbyAbort:null,$:id=>elements[id]??=element(),document:{createElement:element,querySelector:()=>({classList:{contains:()=>false}})},Nawira:{load:async()=>({clinic:snapshot}),nearby:x=>x.map(a=>({...a,d:10}))},clearMarkers(){cleared++;markers.length=0},addMarker(...a){markers.push(a)},escapeHtml:String,distance:(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),status:x=>messages.push(x),selectedPlaces:{},toCoord:null,invalidateEditedRoute:x=>invalidated.push(x),fetch:async(url,o)=>new Promise(resolve=>requests.push({o,resolve}))};
+ vm.runInNewContext(local+live+';globalThis.go=nearby;globalThis.cancel=cancelNearby;',ctx);
+ return {ctx,markers,requests,elements,messages,invalidated,cleared:()=>cleared};
+}
+const tick=()=>new Promise(r=>setImmediate(r));
+const ok=(elements)=>({ok:true,json:async()=>({elements})});
+test('live nearby search uses MapLibre lng, rejects malformed locations, accepts zero coordinates, sorts by proximity',async()=>{const f=fixture({centre:{lng:0,lat:0}}),p=f.ctx.go('hospital');await tick();assert.equal(f.requests.length,1);assert.match(f.requests[0].o.body,/\(-0.035,-0.045,0.035,0.045\)/);assert(!f.requests[0].o.body.includes('NaN'));f.requests[0].resolve(ok([{lat:0,lon:.02,tags:{name:'Far'}},{lat:0,lon:0},{lat:90.1,lon:0},{lat:null,lon:3},{center:{lat:.001,lon:0},tags:{name:'Close'}}]));await p;assert.deepEqual(f.markers.map(m=>m[2]),['Unnamed hospital','Close','Far']);assert.equal(f.elements.nearbyResults.children.length,3);});
+test('new search cancels stale request and ignores late response',async()=>{const f=fixture(),p=f.ctx.go('hospital');await tick();const q=f.ctx.go('pharmacy');await tick();assert(f.requests[0].o.signal.aborted);f.requests[1].resolve(ok([{lat:3.1,lon:101.7,tags:{name:'New'}}]));await q;f.requests[0].resolve(ok([{lat:3.1,lon:101.7,tags:{name:'Stale'}}]));await p;assert.deepEqual(f.markers.map(m=>m[2]),['New']);});
+test('empty snapshot falls through to live search; offline does not make a request',async()=>{const f=fixture(),p=f.ctx.go('clinic');await tick();assert.equal(f.requests.length,1);f.requests[0].resolve(ok([]));await p;const offline=fixture({online:false});await offline.ctx.go('clinic');assert.equal(offline.requests.length,0);});
+test('nearby result selects destination in app, invalidates old route, avoids opening external navigation',async()=>{const f=fixture({snapshot:[{name:'Clinic A',coord:[101.7,3.1]}]});await f.ctx.go('clinic');assert.equal(f.requests.length,0);f.elements.nearbyResults.children[1].buttons[1].onclick();assert.equal(f.ctx.selectedPlaces.to.name,'Clinic A');assert.equal(f.elements.to.value,'Clinic A');assert.equal(f.invalidated.length,1);});
+test('main map uses one set of zoom controls, retains native compass',()=>{assert.match(html,/NavigationControl\(\{showZoom:false,visualizePitch:true\}\)/);assert.match(html,/id="zoomIn" aria-label="Zoom in"/);assert.match(html,/id="zoomOut" aria-label="Zoom out"/);});

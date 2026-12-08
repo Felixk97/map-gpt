@@ -1,0 +1,19 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from browser_config import browser_options
+import re
+from bs4 import BeautifulSoup
+p=Path(__file__).resolve().parents[1]
+html=(p/'index.html').read_text()
+markup=BeautifulSoup(html,'html.parser').find(id='smartTools').decode_contents()
+with sync_playwright() as pw:
+ b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox']);page=b.new_page(viewport={'width':390,'height':844});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page.set_content('<div class="app"><details open id="smartTools">'+markup+'</details></div>')
+ page.evaluate('''()=>{let data={};Object.defineProperty(window,'localStorage',{value:{getItem:k=>data[k]||null,setItem:(k,v)=>data[k]=v}});window.smartCalls=[];let o={name:'Home',coord:[101.7,3.1]},d={name:'Office',coord:[101.8,3.2]};window.SmartHooks={active:()=>false,pair:async()=>({origin:o,destination:d}),setPair:(a,b)=>{smartCalls.push(['pair',a.name,b.name]);o=a;d=b},setDestination:a=>smartCalls.push(['dest',a.coord]),searchText:()=>{},data:async k=>k==='transit-stops'?{stops:[{name:'Station',coord:[101.701,3.1],mode:'rail'}]}:{parking:[{name:'Car park',coord:[101.702,3.1]}]},ridePlan:async()=>({route:{duration:600,distance:2000},transit:{options:[{minutes:20}]},avoid:false}),loadDrive:async()=>smartCalls.push(['drive']),transit:()=>smartCalls.push(['transit']),forecast:async()=>({current:{weather_code:95,apparent_temperature:37,time:'2026-11-30T10:00'},hourly:{time:['2026-11-30T10:00'],precipitation_probability:[90]}}),destination:async()=>d,showDestination:()=>{},walk:()=>{}}}''')
+ page.add_script_tag(path=str(p/'assets/smart-tools.js'));page.add_script_tag(path=str(p/'assets/smart-tools-ui.js'))
+ page.locator('#parkingExtras > summary').click();page.locator('#smartParkCoord').fill('3.1, 101.7');page.locator('#smartParkFloor').fill('B2');page.locator('#smartParkBay').fill('C18');page.locator('#smartParkExpiry').select_option('60');page.locator('#smartParkSave').click();page.get_by_text('B2 · C18',exact=True).wait_for();assert '60 min' in page.locator('#smartParkingState').inner_text()
+ page.locator('#smartSave').click();page.locator('#smartSaved').get_by_text('Home → Office').wait_for();page.locator('#smartReverse').click();assert page.evaluate('smartCalls.at(-1)')==['pair','Office','Home'];page.locator('#smartReverse').click()
+ page.locator('#smartRideFind').click();page.get_by_role('button',name='Compare legs').click();page.get_by_text('Park & Ride preview',exact=True).wait_for();assert '40 min' in page.locator('#smartRidePlan').inner_text();page.get_by_role('button',name='Load driving leg').click();assert page.evaluate('smartCalls.at(-1)')==['drive'];page.once('dialog',lambda d:d.accept());page.get_by_role('button',name='Continue by public transport').click();assert page.evaluate('smartCalls.at(-1)')==['transit']
+ page.locator('#smartWeather').click();page.get_by_text('Thunderstorms forecast:',exact=False).wait_for();page.locator('#smartLowData').check();assert page.evaluate('SmartRuntime.lowData()');page.locator('#smartNight').select_option('on');assert page.locator('.smart-night').count()==1
+ page.locator('#smartRemember').check();page.evaluate("SmartRuntime.remember({origin:{name:'A',coord:[101,3]},destination:{name:'B',coord:[102,3]}})");page.locator('#smartHistory').get_by_text('A → B').wait_for();page.locator('#smartRemember').uncheck();assert 'No saved entries' in page.locator('#smartHistory').inner_text();page.once('dialog',lambda d:d.accept());page.get_by_role('button',name='Delete parking record').click();assert 'No saved parking location' in page.locator('#smartParkingState').inner_text();assert not errors,errors;b.close()
+print('V65 simulated mobile parking, saved/return journey, Park & Ride, weather and preference flows passed')

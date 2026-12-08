@@ -1,0 +1,13 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from browser_config import browser_options
+from bs4 import BeautifulSoup
+import re
+root=Path(__file__).resolve().parents[1]
+fixture=re.search(r"fixture='''(.*?)'''",(root/'tests/rc77-map-browser.py').read_text(),re.S).group(1)
+with sync_playwright() as pw:
+ b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox']);p=b.new_page();p.set_default_timeout(6000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ for name,width,height in [('offline-area.html',1100,820),('index.html',390,844)]:
+  p.set_viewport_size({'width':width,'height':height});soup=BeautifulSoup((root/name).read_text(),'html.parser');p.set_content('<html><body><main>'+str(soup.find(id='regionMapView'))+'</main></body></html>');p.add_style_tag(path=str(root/'assets/offline-nav.css'));p.add_style_tag(path=str(root/'assets/regional-shell.css'));p.add_script_tag(path=str(root/'assets/regional-view.js'));p.evaluate(fixture);p.wait_for_function('!viewer.view().loading')
+  p.locator('#regionNearbyParking').click();p.wait_for_function("document.querySelector('#regionPlaceStatus').textContent.includes('1 mapped result')");p.locator('#regionPlaceResults button').first.click();assert p.locator('#regionPlaceTitle').inner_text()=='Fixture parking';assert 'availability' in p.locator('#regionPlaceStatus').inner_text();p.get_by_role('button',name='Set destination',exact=True).click();assert 'Destination: selected' in p.locator('#regionRouteEndpoints').inner_text();p.locator('#regionRouteTools summary').click();p.locator('#regionNearbyStations').click();p.wait_for_function("document.querySelector('#regionPlaceResults').textContent.includes('Fixture station')");p.locator('#regionPlaceResults button').first.click();assert p.locator('#regionPlaceTitle').inner_text()=='Fixture station';assert p.get_by_role('button',name='Station details',exact=True).is_visible();p.locator('#regionPlaceClose').click();assert p.locator('#regionPlacePanel').is_hidden();p.wait_for_function('!viewer.view().loading');p.wait_for_timeout(250);pin=p.evaluate("()=>{const c=document.querySelector('#regionCanvas'),v=viewer.view();return RegionalView.projection(v.center,v.span,c.clientWidth,c.clientHeight,v.pitch,v.bearing).point([100.65+510/111000,4.24+30/111000])}");p.locator('#regionCanvas').click(position={'x':pin[0],'y':pin[1]});assert p.locator('#regionPlaceTitle').inner_text()=='Fixture station';assert p.locator('#regionPlacePanel').is_visible();assert p.evaluate('network===0');p.locator('#regionMapClose').click();assert not errors,errors
+ b.close();print('PASS: desktop/mobile nearby parking, destination selection, station search and details action, no network requests')

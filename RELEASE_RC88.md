@@ -1,0 +1,6 @@
+# Marauder's Map 1.0 RC88
+
+- At a confirmed saved driving endpoint, suggest a linked walking leg when the mapped start is within 15 m of both the driving endpoint and fresh stationary GPS (accuracy <=15 m, speed <=0.5 m/s). A unique eligible leg can be opened with explicit confirmation while retaining the existing GPS watch. Multiple legs require manual selection; no automatic mode change. GPS recovery is reset for the walking route. The driving route stays saved. Unlinked or distant legs use existing access planning.
+- First and last rail legs now include expandable documented station access references, when bundled line-specific records exist. No guessed indoor paths, exit coordinates, or exit guidance at intermediate transfers.
+- Shortened destination access descriptions while retaining access and safety caveats.
+- Verification: 340 Node regression checks, five browser simulation scripts (RC88 arrival, RC58 paired, RC87 rail preview, RC85 rail, RC61 parking), public build, fresh installation, upgrade from original RC87 with local marker retained. Two outdated cache allowlists updated. No real WebGL, offline origin reload, remote elevation or physical travel verification. No deployment changes.

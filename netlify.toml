@@ -1,11 +1,28 @@
 [build]
-  publish = "public"
+  command = "node scripts/prepare-data.js && node scripts/prepare-rail-geometry.js && node scripts/prepare-llm.js && node scripts/prepare-plus.js && node scripts/stage-public.js && node scripts/verify-public.js"
+  publish = "dist"
   functions = "netlify/functions"
-
+[build.environment]
+  NODE_VERSION = "22"
 [functions]
   node_bundler = "esbuild"
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
 
+# Browser assets only; no server sources or developer tests are deployed.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "SAMEORIGIN"
+    Permissions-Policy = "geolocation=(self), camera=(), microphone=()"
+
+# AMap JS API uses this fixed prefix. The function validates each supported path.
 [[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/:splat"
+  from = "/_AMapService/*"
+  to = "/.netlify/functions/amap-js-proxy/:splat"
   status = 200
+  force = true

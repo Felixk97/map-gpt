@@ -1,0 +1,62 @@
+/* Amap-inspired information hierarchy, original styling. Navigation overlay only. */
+.lane-open{background:#152e47;color:#fff;border-radius:11px;padding:12px 15px;letter-spacing:.1px;box-shadow:0 5px 16px #102b4033}
+.amap-nav.lane-panel{top:12px;left:12px;bottom:12px;width:min(420px,calc(100% - 126px));max-height:none;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible;pointer-events:none;color:#fff}
+.amap-nav .nav-top,.amap-nav .nav-bottom{pointer-events:auto;min-width:0;border-radius:16px;overflow:hidden;box-shadow:0 6px 22px #15283d38}
+.amap-nav .nav-top{background:#10243a;max-height:64%;overflow:auto;overscroll-behavior:contain}
+.amap-nav .nav-banner{display:flex;align-items:center;gap:12px;padding:14px;min-height:96px;background:#10243a}
+.amap-nav .nav-maneuver{width:55px;flex:0 0 55px;align-self:center;color:white}
+.nav-maneuver svg{width:100%;height:auto;display:block}
+.nav-instruction{min-width:0;flex:1}.nav-eyebrow{display:flex;align-items:center;gap:8px;font-size:9px;font-weight:750;letter-spacing:1px;color:#a4c2dc;line-height:1.3}
+#navSource{font-weight:500;letter-spacing:0;color:#c1d4e5}#laneDistance{font-size:clamp(25px,4vw,40px);font-weight:850;line-height:1.12;letter-spacing:-.8px;margin:4px 0 2px}.amap-nav #laneRoad{font-size:14px;font-weight:650;line-height:1.3;overflow-wrap:anywhere;margin:0}.amap-nav #laneClose{align-self:flex-start;flex:none;background:#ffffff14;border:0;color:#fff;font-size:23px;border-radius:9px;width:32px;height:32px;cursor:pointer;padding:0}
+.amap-nav .lane-strip{margin:0;background:#1b3652;padding:7px 10px;gap:3px;display:flex;overflow-x:auto;scrollbar-width:thin}.amap-nav .lane-strip:empty{display:none}.amap-nav .lane-cell{border:0;border-radius:5px;flex:1 0 32px;min-height:47px;background:#23415f;color:#7891aa;position:relative;overflow:hidden}.amap-nav .lane-cell.recommended{background:#0471d8;color:#fff;border:0}.amap-nav .lane-cell svg{display:block;width:36px;height:42px}.amap-nav .lane-cell.preferred{background:#0b956b}.amap-nav .lane-cell:after{content:'';position:absolute;right:0;top:9px;bottom:9px;border-right:1px dashed #ffffff36}.amap-nav .lane-cell:last-child:after{display:none}
+.amap-nav .junction-view{margin:0;border:0;border-radius:0;background:#dce7e9}.amap-nav .junction-view svg{width:100%;max-height:190px;display:block}.amap-nav .junction-view small{display:block;background:#10243a;color:#afc1d4;font-size:9px;margin:0;padding:4px 12px;line-height:1.3}.nav-caption{display:flex;align-items:center;justify-content:space-between;padding:5px 11px;gap:6px}.amap-nav .nav-caption small{font-size:10px;margin:0}.nav-caption button{border:0;background:#ffffff14;color:#d9e9f6;font-size:10px;border-radius:6px;padding:5px 8px;white-space:nowrap;cursor:pointer}
+.amap-nav .nav-bottom{background:#fff;color:#132c45;padding:12px 13px max(12px,env(safe-area-inset-bottom));max-height:35%;overflow:auto;overscroll-behavior:contain}.nav-metrics{display:grid;grid-template-columns:1.15fr 1fr 1fr;align-items:center;gap:7px}.nav-metrics>div{min-width:0}.nav-metrics>div+div{border-left:1px solid #e4ebf0;padding-left:9px}.amap-nav .nav-metrics small{font-size:9px;font-weight:650;color:#65788c;display:block;margin:0 0 3px;letter-spacing:.25px}.nav-metrics b{font-size:14px;overflow-wrap:anywhere}.nav-metrics #navDuration{font-size:26px;font-weight:850;letter-spacing:-.9px;line-height:1.05;color:#102d4b}.amap-nav #laneHint{color:#526579;font-size:11px;line-height:1.35;margin:9px 0;overflow-wrap:anywhere}.nav-main-actions{display:flex;gap:7px}.nav-main-actions button{border:1px solid #dbe4ef;background:#f1f5fa;color:#183553;font-size:12px;font-weight:750;padding:10px 8px;border-radius:9px;cursor:pointer;flex:1}.nav-main-actions #laneGps{background:#0872d6;color:#fff;border-color:#0872d6;flex:1.5}.amap-nav .lane-actions{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}.amap-nav .lane-actions button{flex:1 0 auto;background:#eef3f8;border:0;color:#344e68;padding:7px 8px;border-radius:7px;font-size:11px}.amap-nav .lane-actions button[aria-pressed=true]{background:#e4f4ee;color:#116a50}.amap-nav button:disabled{opacity:.4;cursor:default}.amap-nav button:focus-visible{outline:3px solid #79b9ff;outline-offset:2px}.nav-pin{background:#0872d6}
+.app.nav-active .weather-wrap,.app.nav-active .intro-replay,.app.nav-active .map-journey-bar,.app.nav-active .map-view-btn,.app.nav-active .map-status{display:none!important}.app.nav-active .map-controls{z-index:2}.app.nav-active .lane-open{display:none!important}
+@media(max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait){.app.nav-active{grid-template-rows:minmax(0,1fr) 0!important}.app.nav-active .sidebar{visibility:hidden}.app.nav-active .map-wrap{min-height:0}.app.nav-active .map-controls{top:48%;right:8px;max-width:72px}.app.nav-active .map-controls button{font-size:10px;padding:8px}.amap-nav.lane-panel,.app.details-expanded .amap-nav.lane-panel{inset:8px 8px max(8px,env(safe-area-inset-bottom));width:auto;max-height:none;gap:8px}.amap-nav .nav-top{max-height:56%}.amap-nav .nav-banner{padding:10px 12px;min-height:79px;gap:8px}.amap-nav .nav-maneuver{width:45px;flex-basis:45px}.amap-nav #laneDistance{font-size:30px}.amap-nav #laneRoad{font-size:13px}.amap-nav .junction-view svg{max-height:clamp(90px,24dvh,180px)}.amap-nav .nav-bottom{max-height:42%;padding:10px 12px}.amap-nav .lane-cell{min-height:40px}.amap-nav .lane-cell svg{height:35px;width:31px}.amap-nav .nav-metrics #navDuration{font-size:24px}.amap-nav #laneHint{font-size:10px;margin:6px 0}.nav-main-actions button{padding:9px 6px}.amap-nav .lane-actions button{padding:7px 6px}}
+@media(max-height:520px){.amap-nav .junction-view svg{max-height:90px}.amap-nav .nav-top{max-height:61%}.amap-nav .nav-bottom{max-height:36%}}
+
+
+/* V20 phone-first navigation polish inspired by app navigation UIs. */
+.amap-nav .nav-top{position:relative}
+.nav-mobile-left,.nav-mobile-right{display:none}
+.speed-orb{display:flex;flex-direction:column;align-items:center;justify-content:center;width:58px;height:58px;border-radius:999px;box-shadow:0 10px 26px #08131f2e;font-weight:800;line-height:1;color:#0f2740;background:#fff;border:4px solid #fff}
+.speed-orb small{display:block;font-size:10px;font-weight:700;letter-spacing:.1px;margin-top:4px;opacity:.75;text-transform:lowercase}.speed-orb span{font-size:27px;letter-spacing:-1px}
+.speed-orb.current{color:#1671ee;border-color:#d6e7ff}.speed-orb.limit{color:#d53434;border-color:#ffede8}
+.overview-track{position:relative;width:16px;height:235px;border-radius:999px;background:#ffffffd8;box-shadow:inset 0 0 0 2px #dce8ee,0 8px 24px #0000001f;overflow:hidden}
+.overview-fill{position:absolute;left:2px;right:2px;bottom:2px;height:34%;border-radius:999px;background:linear-gradient(180deg,#29c768 0%,#1db55d 55%,#f2c94c 75%,#eb5757 100%)}
+.overview-marker{position:absolute;left:50%;transform:translate(-50%,50%);bottom:34%;width:22px;height:22px;border-radius:50%;background:#0a84ff;border:4px solid #fff;box-shadow:0 5px 14px #0a84ff4d}
+#navOverviewBtn{border:0;background:#fff;color:#16324f;font-weight:800;font-size:12px;border-radius:14px;padding:11px 12px;box-shadow:0 8px 20px #0000001f;cursor:pointer}
+@media(max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+  .amap-nav.lane-panel{padding:0;pointer-events:none}
+  .amap-nav .nav-top,.amap-nav .nav-bottom,.nav-mobile-left,.nav-mobile-right{pointer-events:auto}
+  .amap-nav .nav-top{background:transparent;box-shadow:none;overflow:visible;max-height:none;display:grid;gap:8px;align-content:start}
+  .amap-nav .nav-banner{width:min(245px,68vw);background:#09131d;border-radius:20px;box-shadow:0 12px 28px #08131f4a;min-height:96px;padding:12px 14px 12px 12px}
+  .amap-nav .nav-maneuver{width:64px;flex-basis:64px}
+  .nav-eyebrow{font-size:10px;color:#a8c7ef}
+  .amap-nav #laneDistance{font-size:46px;line-height:1;margin:2px 0 1px}
+  .amap-nav #laneRoad{font-size:14px;line-height:1.22;max-width:92%}
+  .amap-nav #laneClose{background:#ffffff12;width:34px;height:34px;border-radius:11px}
+  .amap-nav .lane-strip{margin:0 14px 0 78px;background:linear-gradient(180deg,#2990ff 0%,#0d73f0 100%);border-radius:18px;padding:8px 8px 8px 10px;box-shadow:0 10px 24px #0a84ff33}
+  .amap-nav .lane-cell{background:#ffffff22;color:#d6ebff;border-radius:8px;min-height:56px;flex-basis:42px}
+  .amap-nav .lane-cell svg{width:38px;height:46px}
+  .amap-nav .lane-cell.recommended{background:#ffffff;color:#136be8}
+  .amap-nav .lane-cell.preferred{background:#fefefe;color:#0a8a60}
+  .amap-nav .junction-view{margin:0 10px;border-radius:22px;overflow:hidden;background:#e4eef0;box-shadow:0 10px 22px #08131f22}
+  .amap-nav .junction-view svg{max-height:210px}
+  .nav-caption{padding:6px 14px 0;color:#e6f1fa}.nav-caption button{background:#0f2740;box-shadow:0 2px 8px #08131f2d}
+  .amap-nav .nav-bottom{position:absolute;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-height:none;border-radius:18px;padding:12px 12px calc(14px + env(safe-area-inset-bottom));box-shadow:0 16px 34px #08131f26;background:#fff}
+  .nav-metrics{grid-template-columns:1.2fr .9fr .9fr}.nav-metrics #navDuration{font-size:28px}
+  .amap-nav #laneHint{font-size:10px;margin:6px 0 8px;padding-right:6px}
+  .nav-main-actions button{border-radius:12px;padding:11px 8px;font-size:12px}
+  .amap-nav .lane-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.amap-nav .lane-actions button{min-width:0;padding:8px 4px;border-radius:10px;font-size:10px}
+  .nav-mobile-left,.nav-mobile-right{display:flex;position:absolute;z-index:9;pointer-events:auto}
+  .nav-mobile-left{left:10px;top:168px;flex-direction:column;gap:10px}
+  .nav-mobile-right{right:10px;top:160px;flex-direction:column;align-items:center;gap:12px}
+  .app.nav-active .map-controls{top:48%;right:6px;max-width:76px}
+}
+@media(min-width:761px) and (pointer:fine), (min-width:1025px), (min-width:761px) and (orientation:landscape){
+  .amap-nav .lane-strip{background:linear-gradient(180deg,#2f93ff 0%,#197cf4 100%)}
+  .amap-nav .lane-cell{min-height:50px;flex-basis:38px;background:#ffffff24;color:#d9ebff}
+  .amap-nav .lane-cell.recommended{background:#fff;color:#146ce8}
+  .amap-nav .junction-view{background:#e4eef0;border-radius:0}
+}

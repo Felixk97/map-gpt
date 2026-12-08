@@ -1,0 +1,7 @@
+# Marauder's Map 1.0 RC87
+
+- Offline railway planner, when embedded in a downloaded regional map, now offers Show on map. Draws the selected station sequence in service colours, with station markers and a persistent schematic label. This is not surveyed track geometry; transfer walking links are not drawn. No duplicate dotted journey layer. Displays only within downloaded section boundaries; partial coverage is identified, and journeys with no station inside the map are declined.
+- Named mapped stations can prefill the boarding or destination station search. Ambiguous station/line matches remain selectable. Unnamed entrances are not treated as confirmed railway stations.
+- Documented interchange guidance is available in expandable cards using the existing bundled reference data. Missing guidance remains unverified. Fare and platform references are retained, not refreshed.
+- Rail preview is separate from the road route and clears on GPS or road planning actions. Clearing it restores the prior route selection. Uses the Canvas renderer during preview; vector rail preview is not implemented.
+- Tests: 338 regression checks; four selected browser scripts using simulated pages; fresh installation and RC86 upgrade (local marker retained); public preflight. Updated two cache-version allowlists and synchronized cache identifiers. No new geographic data, WebGL, remote terrain, real-origin reload, emergency calling or physical navigation verification. No deployment change.

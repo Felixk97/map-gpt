@@ -1,0 +1,4 @@
+'use strict';
+function capabilities(env){return {amapRoutingEnabled:env.AMAP_ROUTING_ENABLED==='true'&&!!env.AMAP_API_KEY,amapMapEnabled:false,amapLaneGuidanceEnabled:false,mapboxConfigured:!!env.MAPBOX_ACCESS_TOKEN,orsConfigured:!!env.ORS_API_KEY,tomtomConfigured:!!env.TOMTOM_API_KEY};}
+function routeOrder(q,env){let c=capabilities(env);if(q.trafficCheck||q.mode==='drive'&&q.excludes?.length)return c.mapboxConfigured?['Mapbox']:[];if(q.mode==='walk'&&(q.walkProfile==='wheelchair'||q.avoidWalkPoints?.length))return c.orsConfigured?['ORS']:[];if(q.mode==='walk')return [c.mapboxConfigured?'Mapbox':null,c.orsConfigured?'ORS':null].filter(Boolean);return [c.amapRoutingEnabled?'AMap':null,c.mapboxConfigured?'Mapbox':null,c.tomtomConfigured?'TomTom':null].filter(Boolean);}
+module.exports={capabilities,routeOrder};

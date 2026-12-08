@@ -1,0 +1,2 @@
+# RC128
+Integrated native AMap Explore surface in approved private session, two-way camera synchronisation, native copies of selected/search POI markers, existing compact building control and standard-map fallback. Reuses one SDK loader for Explore and driving. MapLibre continues to render driving previews, transit, terrain and offline maps; live coverage, terms and visual appearance require device verification. See AMAP_SETUP_RC128.md. No production credentials or deployment changes.

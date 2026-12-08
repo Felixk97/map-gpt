@@ -1,0 +1,5 @@
+# RC126 — optional AMap 3D driving view
+
+Adds a test-only opt-in overseas AMap JavaScript display driven by the existing validated GPS navigation engine. Only AMap-provided driving routes are eligible. The display draws provider route geometry, optional reported traffic snapshot segments, and a matched GPS marker. Camera follows the accepted heading and smart zoom. Existing guidance, map and route safety checks stay authoritative. Preview, stale GPS, map errors, navigation stop, overview and offline transitions use the standard map. Offline disconnect disables the optional renderer; no automatic paid SDK start by default.
+
+A private loopback-only routing bridge (`scripts/preview-grid.py --amap-test`) permits local integration testing with the Web Service key entered at a hidden prompt and a maximum ten route attempts per server run. It rejects other origins and unsupported route modes. No live API credentials or requests are included in this release. See AMAP_SETUP_RC126.md for setup, constraints and testing.

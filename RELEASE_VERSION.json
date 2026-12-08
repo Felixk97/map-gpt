@@ -1,0 +1,9 @@
+{
+  "name": "Marauder\u2019s Map Malaysia",
+  "version": "1.0.0-rc.135",
+  "displayVersion": "1.0 RC135",
+  "previousVersion": "1.0 RC134",
+  "internalBuild": 226,
+  "offlineCache": "marauder-offline-v224",
+  "status": "AMap nearby coverage, camera handoff and page diagnostics"
+}

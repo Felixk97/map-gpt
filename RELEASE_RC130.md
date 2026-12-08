@@ -1,0 +1,2 @@
+# RC130
+Private opt-in overseas AMap autocomplete, keyword place search and forward geocoding. Existing local/Photon fallback, local progressive suggestions, cancellation and offline search retained. Separate 20-attempt search quota and 10-attempt routing quota. No production deployment or live provider calls. Verified area code and overseas permissions required. 480 Node tests, four focused browser simulations, three private bridge checks, public preflight and JS syntax checks passed. See AMAP_SETUP_RC130.md.

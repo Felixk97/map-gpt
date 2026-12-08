@@ -1,0 +1,6 @@
+# 1.0 RC49 — Online GPS recovery and whole-journey timing reliability
+
+- Reject old GPS callbacks before changing online driving status, preserve chronological ordering across recovery, and use the originating fix timestamp rather than callback arrival time. Reject invalid coordinates and future-dated fixes; clear obsolete reroute references when GPS is unreliable.
+- Require two consistent recent fixes after GPS loss; restart recovery evidence when the sample gap exceeds 15 seconds. Route deviation evidence expires after a gap exceeding 15 seconds; invalid accuracy cannot trigger rerouting. Existing cooldown and offline stationary restrictions remain unchanged.
+- Treat missing, negative or inconsistent journey durations as incomplete timing. Preserve known tight-connection indications while warning that the full journey is not established. Evaluate known final-service deadlines even if the selected service's arrival time is missing. These remain schedule estimates, not live train timing.
+- All 232 Node regression cases passed. Driving GPS browser fixture, existing stationary driving preview, rail GPS fixture and 30-cycle transit lifecycle test passed. Deployment preflight passed. Physical device navigation, actual service schedules and WebGL remain unverified; Amap, GitHub and Netlify unchanged.

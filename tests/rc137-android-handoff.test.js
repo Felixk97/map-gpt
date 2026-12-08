@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');const h=require('../assets/android-handoff.js');
+const ok={android:true,online:true,active:false,stops:false,offline:false,coord:[101.6863,3.134]};
+test('native intent targets registered package, correct longitude/latitude order',()=>assert.equal(h.intent(ok.coord),'intent://drive/?lat=3.134000&lon=101.686300#Intent;scheme=maraudersmap;package=com.maraudersmap.navigation;end'));
+test('handoff rejects malformed coordinates',()=>{for(const c of [null,[],[0,91],[181,0],[NaN,3],[1,Infinity],['101',3],[1,2,3]])assert.equal(h.intent(c),null);});
+test('handoff only eligible on Android online route not active or multi-stop',()=>{assert.equal(h.eligible(ok),true);for(const bad of [{android:false},{online:false},{active:true},{stops:true},{offline:true},{coord:null},{active:undefined}])assert.equal(h.eligible({...ok,...bad}),false);});
+test('web handoff requires explicit click and confirmation; web navigation retained',()=>{const s=fs.readFileSync('index.html','utf8');assert.ok(s.includes('native.onclick=()=>'));assert.ok(s.includes('if(epoch!==routeEpoch'));assert.ok(s.includes('if(!confirm(\'Open the installed Android app'));assert.ok(s.includes('launch.onclick=()=>{window.MarauderLanes.start()}'));assert.ok(s.includes('assets/android-handoff.js'));});

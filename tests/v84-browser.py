@@ -1,0 +1,12 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from browser_config import browser_options
+root=Path(__file__).resolve().parents[1]
+with sync_playwright() as pw:
+ b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox']);p=b.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ p.set_content('<main id="host"></main>')
+ p.evaluate('''()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});Object.defineProperty(navigator,'geolocation',{configurable:true,value:{watchPosition(fn){window.watchCount=(window.watchCount||0)+1;window.fix=fn;return 42},clearWatch(){window.clearCount=(window.clearCount||0)+1}}});window.confirm=()=>true;window.drawn=null;window.onlineCalls=0;}''')
+ for f in ['lanes.js','smart-tools.js','offline-nav.js','gps-recovery.js','offline-area.js','offline-cues.js','offline-replan.js','mobility-guide.js','mobility-guide-ui.js']:p.add_script_tag(path=str(root/'assets'/f))
+ p.evaluate('''()=>{let points=[[101.7,3.1],[101.701,3.1],[101.702,3.1]],other=[101.7,3.101];let fixture=OfflineArea.normalize({elements:[{type:'way',id:1,nodes:[1,2,3,4],tags:{highway:'cycleway'},geometry:[other,...points].map(p=>({lon:p[0],lat:p[1]}))}]},points[1],1000,'test');OfflineReplan.maps=async()=>[fixture];window.g=MobilityGuideUI.mount(document.querySelector('#host'),{mode:'cycle',from:'A',to:'B',points,steps:[{point:points[1],instruction:'Continue'}],target:points[2],minutes:3},{request:async()=>{window.onlineCalls++;throw Error('offline');},draw:r=>window.drawn=r});window.fire=()=>window.fix({coords:{longitude:other[0],latitude:other[1],accuracy:5},timestamp:Date.now()});}''')
+ p.get_by_role('button',name='Start GPS guidance').click();p.evaluate('fire()');p.wait_for_timeout(100);p.evaluate('fire()');p.get_by_role('button',name='Replan from current GPS').click();p.get_by_text('Offline preview ready',exact=False).wait_for();assert p.evaluate('window.drawn===null');p.get_by_role('button',name='Use downloaded route (when stopped)').click();p.get_by_text('Downloaded route accepted',exact=False).wait_for();assert p.evaluate('window.watchCount===1 && window.onlineCalls===0 && window.drawn.mode==="cycle" && window.drawn.minutes===null && window.g.getRoute().steps.length>0');assert not errors,errors;b.close()
+print('V84 simulated mobile: offline preview, explicit acceptance, same GPS watcher, preserved profile and unknown ETA')

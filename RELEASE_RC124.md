@@ -1,0 +1,7 @@
+# RC124 — Standard offline viewer resilience and reuse
+
+- Standard Canvas viewer now precomputes section bounds for repeated viewport lookups and loads visible sections in batches of four. Shared reader deduplicates requests from viewer tools, uses a 2.5-second per-read timeout, rejects malformed section envelopes, retries failures on a later request, and limits cached sections to 16 and declared source bytes to 64 MiB. The limit is not a measured JS heap cap; an underlying storage operation may finish after the logical timeout but cannot overwrite the successful cache result.
+- Unchanged loaded section objects reuse derived map features, road ordering and terrain geometry; existing rail preview alignment remains updated. Queued reads are rejected on close. No stored maps are altered or deleted.
+- Enhanced viewer's exceptional bounds-index fallback now respects the requested detail cap.
+- Compact 44 px toolbar, separate terrain/building switches, route functions, elevation cleanup and existing provider configuration retained. Offline cache v213.
+- Verification: 461/461 Node tests (five new), 299 JavaScript syntax checks, six Chromium simulations (regional download/resume/search, toolbar, combined terrain, context recovery, cleanup, repair), fresh install and RC123 upgrade with optional vector and source installation skipped, 66/66 existing bundled data files byte-identical. Browser simulations do not prove real WebGL rendering, persistent browser storage, full 100 km download, navigation GPS, or battery performance. GitHub and Netlify unchanged.

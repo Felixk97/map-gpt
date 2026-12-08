@@ -1,0 +1,9 @@
+# Marauder’s Map 1.0 RC20
+
+Offline map viewing now supports rotation in 15-degree steps, two-finger rotation and zoom, a compass reset to north, and 15–60 degree adjustable oblique 3D tilt. The map opens north-up in detailed 2D, with 3D off. Changing orientation does not change the saved building heights or require downloading new data. The rotated viewport uses the bounding box of its inverse-projected corners to select visible downloaded sections. Wide views can still show coverage outlines rather than full street detail.
+
+RC19 map formats and one-action download workflow are unchanged. Building footprints and mapped/estimated height information remain included in detailed downloads; earlier street-only packages need the existing detailed-map upgrade action. This is still a Canvas-based oblique renderer, not MapLibre/WebGL, and does not add terrain elevation or full offline turn-by-turn navigation.
+
+Install with the RC19 to RC20 updater. It defaults to `$HOME/MaraudersMap-RC18` and accepts the application path as its first argument. Stop the server first, run the updater, restart `python3 scripts/preview-grid.py` from the same folder, and refresh the same browser at `http://127.0.0.1:8001/index.html`. Use Prepare offline viewer only to refresh cached files before disconnecting. Do not clear browser storage. The updater backs up modified application files, leaves `data/` intact, and stages/verifies public files.
+
+Verification: 127/127 Node regression cases passed, including three projection, bearing and tilt tests. Chromium synthetic saved-data fixture passed 2D default, 3D toggle, height provenance, rotation buttons, tilt, compass reset, simulated two-finger rotation and zero network requests. Actual MacBook gestures, real map generation and service-worker offline reload are not verified here. Public preflight: 11 entries, 52 cached resources, 147 references. No GitHub or Netlify changes.

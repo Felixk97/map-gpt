@@ -1,0 +1,14 @@
+# Marauder’s Map 1.0 RC28 — dependency and detailed-map recovery
+
+## Changes
+- Main map and both rectangle selectors prefer the locally installed pinned MapLibre 6.4.1 ESM engine, stylesheet and worker; the CDN is a fallback only while online. Online tiles still need network access; saved map rendering is separate.
+- Legacy upgrade with lower detailed section-footprint coverage asks for explicit confirmation to save a separate detailed package. The original package remains available, and failed/incomplete/older replacements are still rejected. Footprint coverage is not proof of road completeness.
+- Publisher completion markers bind to the published revision and snapshot date, rather than accepting an unrelated replacement cell after changing source. Old blank markers will cause selected cells to be regenerated once.
+- Cumulative installer accepts optional `--source /path/file.osm.pbf` and `--vector-archive /path/maplibre-gl-6.4.1.tgz`. Use only an official trusted archive. Without these, existing RC27 bootstrap behavior applies. No user browser data is deleted.
+- New `tests/rc28-live-source.py` exercises the actual local PBF preparation service, hashes every section in a small test cell and checks road/building data. Manual GitHub Actions workflow `real-map-acceptance.yml` installs Osmium, downloads verified source, installs MapLibre and runs the real-origin browser test. It is provided but has not been run in this environment. It does not publish or deploy anything.
+
+## Install on the Mac
+Extract the ZIP in Downloads into a separate folder. Stop old preview with Control+C. From the extracted directory run `bash Install-RC28.command --start`. Keep using http://127.0.0.1:8001/index.html in the same browser. The installer detects previous source paths and prepares missing dependencies if possible. If setup fails, the standard viewer and old maps remain available. See `python3 scripts/local-readiness.py` in the permanent application directory. Upgrade your saved Lumut area and read the coverage warning if shown. Real map generation requires actual Malaysian PBF and Osmium; MapLibre rendering requires the official installed runtime.
+
+## Tests
+161 Node regression tests; 3 source bootstrap tests; 1 local archive installer fixture; 3 HTTP service tests; detailed OSM XML extraction fixture; GPS and rehearsal browser simulations; 170 public references, 60 cached resources and 12 public entry files verified. Real-origin browser and shared IndexedDB browser fixture blocked by administrator browser policy. Actual MapLibre/PBF tests not run (missing runtime, source and Osmium; external DNS unavailable). No field navigation accuracy or nationwide hosting is certified. Live rerouting while driving and offline authoritative toll fares remain outstanding. GitHub/Netlify not modified.

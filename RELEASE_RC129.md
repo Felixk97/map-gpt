@@ -1,0 +1,2 @@
+# RC129
+Adds native AMap driving previews for eligible AMap routes and selected public transport journey previews when full rail-network overlay is off. Validated line geometry, alternative selection, dashed mapped/schematic distinction, named station markers, and conservative standard-map fallback. No changes to timetable/route calculations, API credentials, offline maps or deployment. 476 Node tests, four focused mocked browser simulations, JavaScript and inline syntax checks, public preflight passed. See AMAP_SETUP_RC129.md for device checks and limitations.

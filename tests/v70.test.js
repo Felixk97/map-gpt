@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),A=require('../assets/offline-area');
+const p=[101.699,3.1],q=[101.7,3.1],r=[101.701,3.1],c=q;
+const way=(id,nodes,points,tags)=>({type:'way',id,nodes,tags,geometry:points.map(([lon,lat])=>({lon,lat}))});
+const mk=(elements)=>A.normalize({elements},c,1000,'Test');
+const car=way(1,[1,2,3],[p,q,r],{highway:'residential',oneway:'yes'});
+assert.deepEqual(A.routeProfile(mk([car]),p,r,'drive').points,[p,q,r]);assert.throws(()=>A.routeProfile(mk([car]),r,p,'drive'));
+assert.throws(()=>A.routeProfile(mk([{...car,tags:{...car.tags,motorcar:'no'}}]),p,r,'drive'));assert(A.routeProfile(mk([{...car,tags:{...car.tags,motorcar:'no',motorcycle:'yes'}}]),p,r,'motorcycle'));
+assert.throws(()=>A.routeProfile(mk([car,{type:'relation',tags:{type:'restriction'},members:[{type:'way',ref:1,role:'from'}]}]),p,r,'drive'));
+assert.throws(()=>A.routeProfile(mk([{...car,tags:{...car.tags,maxheight:'2'}}]),p,r,'drive'));
+assert.throws(()=>A.routeProfile(mk([{...car,tags:{...car.tags,'motor_vehicle:conditional':'no @ (Mo)'}}]),p,r,'drive'));
+assert.throws(()=>A.routeProfile(mk([car,{type:'node',id:2,lon:q[0],lat:q[1],tags:{motor_vehicle:'no'}}]),p,r,'drive'));
+const w=way(2,[1,2,3],[p,q,r],{highway:'footway',wheelchair:'yes',width:'1.5',incline:'4%',surface:'concrete',smoothness:'good'});
+assert(A.routeProfile(mk([w]),p,r,'wheelchair'));assert.throws(()=>A.routeProfile(mk([w]),p,r,'wheelchair',{width:2,slope:6,smoothness:1}));assert.throws(()=>A.routeProfile(mk([w]),p,r,'wheelchair',{width:1.2,slope:3,smoothness:1}));assert.throws(()=>A.routeProfile(mk([{...w,tags:{...w.tags,incline:'up'}}]),p,r,'wheelchair'));assert.throws(()=>A.routeProfile(mk([w,{type:'node',id:2,lon:q[0],lat:q[1],tags:{highway:'crossing'}}]),p,r,'wheelchair'));
+assert(A.routeProfile(mk([way(3,[1,2,3],[p,q,r],{highway:'cycleway'})]),p,r,'cycle'));assert.throws(()=>A.routeProfile(mk([car]),p,r,'cycle'));assert.throws(()=>A.routeProfile({...mk([car]),profileVersion:undefined},p,r,'drive'));
+assert(A.bounds(c,4000));assert.throws(()=>A.checkSize(c,4001,"detail"));assert(A.query(A.bounds(c,1000)).includes('rel(bw.roads)'));console.log('V70 profile routing, access checks, limits and migration passed');

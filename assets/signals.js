@@ -1,0 +1,8 @@
+/* Nearby mapped signal locations, not signal phases or verified crossings. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.RouteSignals=api})(globalThis,()=>{
+ let promise;
+ function load(){return promise||(promise=fetch('./data/nawira/traffic-lights.json').then(r=>{if(!r.ok)throw Error('Signal dataset unavailable');return r.json()}).catch(e=>{promise=null;throw e}));}
+ function match(coords,points,L){if(coords.length<2)return [];const idx=L.index(coords),cell=.002,grid=new Map();for(const p of points){const key=Math.floor(p[0]/cell)+','+Math.floor(p[1]/cell);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(p)}let candidates=new Set();for(let i=1;i<coords.length;i++){const a=coords[i-1],b=coords[i];let steps=Math.max(1,Math.ceil(Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))/cell));for(let k=0;k<=steps;k++){let x=Math.floor((a[0]+(b[0]-a[0])*k/steps)/cell),y=Math.floor((a[1]+(b[1]-a[1])*k/steps)/cell);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const p of grid.get((x+dx)+','+(y+dy))||[])candidates.add(p)}}let hits=[];for(const p of candidates){let h=L.locate(p,idx);if(h&&h.distance<=18)hits.push({coord:p,offset:h.offset,distance:h.distance})}hits.sort((a,b)=>a.offset-b.offset);let clusters=[];for(const h of hits){let last=clusters.at(-1);if(last&&h.offset-last.end<=35){last.end=h.offset;if(h.distance<last.best.distance)last.best=h;}else clusters.push({end:h.offset,best:h})}return clusters.map(c=>c.best)}
+ function remaining(hits,progress){return hits.filter(h=>h.offset>=progress+10)}
+ return {load,match,remaining};
+});
