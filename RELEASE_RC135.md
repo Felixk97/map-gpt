@@ -1,0 +1,6 @@
+# Marauder’s Map 1.0 RC135
+
+- Adds fixed-keyword AMap nearby searches for clinics, veterinary clinics, EV charging, highway service areas and highway exits. Only explicit matching provider leaf classifications are accepted; existing bundled results and OpenStreetMap fallback are retained. No new provider numeric category codes are guessed.
+- Preserves the latest map camera during Explore reactivation, avoids forced zoom on reopening an already-enabled 3D map, and ignores stale events from destroyed AMap instances. An explicit 3D toggle still focuses the camera.
+- Adds on-demand, page-local diagnostics under Settings / Map display / AMap online map & driving display / API diagnostics & usage. Counts client search attempts, successful HTTP/JSON responses and failures; cancellations may remain unclassified. Displays cooldown, connectivity, active provider and SDK/config state. Opening or refreshing the diagnostic makes no requests. Does not report provider billing, remaining quotas, routing or tile usage.
+- 500 Node tests passed; five focused Chromium simulations passed. Live Malaysian classification/coverage, camera alignment, SDK and physical devices are unverified. No new SDK features, credentials, deployment or live API calls.

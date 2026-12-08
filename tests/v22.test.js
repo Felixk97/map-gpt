@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict'), G=require('../assets/road-geometry'),L=require('../assets/lanes');
+const a=[101.7,3.1],b=[101.7,3.102],c=[101.702,3.102];
+const line=[a,a,b,c];let polygon=G.ribbon(line,10);assert.equal(polygon.type,'Polygon');assert.deepEqual(polygon.coordinates[0][0],polygon.coordinates[0].at(-1));assert(Math.abs(L.meters(polygon.coordinates[0][0],polygon.coordinates[0].at(-2))-10)<.1);assert.equal(G.ribbon([a,a],10),null);assert(G.offset(line,4).flat().every(Number.isFinite));
+assert.equal(G.attributes({highway:'motorway'}).lanes,null);assert.equal(G.attributes({lanes:'3',width:'10.5 m'}).width,10.5);assert.equal(G.attributes({lanes:'3'}).width,9.75);assert.equal(G.attributes({lanes:'2;3'}).lanes,null);
+let way=(tags)=>({type:'way',tags:{highway:'primary',...tags},geometry:[a,b,c].map(([lon,lat])=>({lon,lat}))});
+let d=G.build([way({lanes:'3'}),way({}),way({bridge:'yes',layer:'2',lanes:'2'}),way({tunnel:'yes',lanes:'4'})]);assert.equal(d.surfaces.features.length,2);assert.equal(d.markings.features.length,2);assert.equal(d.bridges.features.length,1);assert.equal(d.bridgeMarks.features.length,1);assert.equal(d.bridges.features[0].properties.height,9);assert.equal(d.lanes,2);assert.equal(G.build([way({})]).markings.features.length,0);
+let idx=L.index([a,b,c]);let short=G.localRoute(idx,100,50,100);assert(Math.abs(L.index(short).total-150)<.1);assert.equal(G.localRoute(idx,idx.total,0,0).length,1);
+console.log('V22: approximate ribbon width, joins, mapped lane count, missing-lane guard, bridge height, tunnel omission and local route window passed');

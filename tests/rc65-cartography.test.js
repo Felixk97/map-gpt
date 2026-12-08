@@ -1,0 +1,3 @@
+const test=require('node:test'),assert=require('node:assert/strict'),R=require('../assets/regional-view');
+test('scale fits 90 CSS pixels using 1-2-5 intervals',()=>{for(const v of [.01,.1,.5,1,2,10]){const d=R.scaleDistance(v);assert(d>0&&d*v<=90);assert(d*v>=36-1e-8);}assert.equal(R.scaleDistance(0),0);});
+test('visible building wall is winding independent',()=>{const p=[[0,0],[10,0],[10,10],[0,10],[0,0]];for(const ring of [p,p.slice().reverse()]){const edges=R.facadeEdges(ring);assert.equal(edges.length,1);assert.equal(ring[edges[0]][1],10);assert.equal(ring[edges[0]-1][1],10);}assert.deepEqual(R.facadeEdges([[0,0],[1,1],[2,2],[0,0]]),[]);});

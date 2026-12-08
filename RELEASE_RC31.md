@@ -1,0 +1,10 @@
+# 1.0 RC31 — Basic-first progressive online startup
+
+- The homepage layout remains visible during startup; the map has a compact loading panel and a link to downloaded maps. Map-dependent controls wait for readiness rather than accepting input against an uninitialised map.
+- Start with standard interactive online OpenStreetMap raster tiles. Once a tile arrives, display it and enable the interface. Begin loading OpenFreeMap Liberty after the first raster tile or a short initial delay, whichever comes first. Insert detailed layers underneath the basic layer on the existing map instance. Promote only after detailed source readiness and rendered line/symbol/circle features, while not moving the camera or navigating. Keep existing route layers and camera. 3D remains off by default; enable the control when detailed mode is available.
+- Detailed preparation has an 18-second deadline; if unavailable or slow, preserve the basic map. The initial both-provider deadline is 26 seconds after engine initialisation (18 seconds in manual basic-only mode). Engine download time is separate. If both providers fail, offer downloaded map fallback. Basic mode is interactive online viewing only, not an offline raster download.
+- Keep existing browser caching behavior; no new bulk caching of external OSM tiles. Same browser origin, map-source file and saved regional data.
+- Updated service worker cache to v119. Cumulative installer supports RC18–RC30. Tests use simulated map providers; actual online response times and MapLibre layering on a real device are not verified here. Basic and detailed share MapLibre and WebGL; a GPU/engine failure can still require the downloaded Canvas viewer. Public providers are subject to usage limits.
+
+## Mac install
+Stop the current preview with Control+C. Extract the ZIP into a separate folder and run `bash Install-RC31.command --start --no-source-setup`. Open `http://127.0.0.1:8001/index.html`, without `?basemap=basic`, and hard refresh. The same origin and browser profile preserve saved maps. To force basic mode, add `?basemap=basic`.

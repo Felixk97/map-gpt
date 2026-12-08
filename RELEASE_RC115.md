@@ -1,0 +1,7 @@
+# Marauder’s Map Malaysia — 1.0 RC115
+
+- Add an explicit elevation download for the selected saved map, with tile count, stored size, cancellation, resume and deletion. Bounded 256 tiles, adaptive z11–13; no automatic download or alteration of street-map data. Matching tile rectangles share one cache. Downloaded elevation is kept separately from shell and vector-engine caches.
+- MapLibre `raster-dem` source with Terrarium encoding and `setTerrain` exaggeration 1. An offline-only custom protocol reads the separate local tile cache; it never fetches the provider. Out-of-area, missing tile, source failure and initial-load timeout fall back to the standard vector map. Preserve existing surface shading and building controls. Actual visual rendering not verified.
+- Source: AWS Terrain Tiles / Mapzen; attribution included. See https://registry.opendata.aws/terrain-tiles/ and https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
+- Cache generation v204; unchanged 71 shell resources. Existing downloaded map data preserved by installer. GitHub and Netlify unchanged. See DEVICE_TEST_RC115.md for acceptance and limitations.
+- Verification: 436/436 Node regression tests, three focused Chromium simulations (RC115 offline terrain with simulated CacheStorage/provider/renderer and real PNG decoding, RC114 online relief, RC93 vector rail/highlight/fallback). Real test origin blocked by browser policy; real persistent storage and GPU rendering were not tested.

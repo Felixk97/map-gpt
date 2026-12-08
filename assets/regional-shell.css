@@ -1,0 +1,179 @@
+/* Shared offline map shell: same visual hierarchy as the main map, no settings-page toolbar. */
+body.regional-shell-open{overflow:hidden!important}
+#regionMapView.regional-shell[hidden]{display:none!important}
+#regionMapView.regional-shell{position:fixed;inset:0;z-index:2147483000;display:grid;grid-template-columns:minmax(290px,355px) minmax(0,1fr);grid-template-rows:65px minmax(0,1fr);width:100%;height:100%;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:#fff;color:#14283c;box-shadow:none;font:14px system-ui,-apple-system,BlinkMacSystemFont,sans-serif;overflow:hidden;overscroll-behavior:none}
+#regionMapView *{box-sizing:border-box}
+#regionMapView .regional-brand{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:space-between;padding:10px 15px;gap:8px;border-bottom:1px solid #dce4ed;border-right:1px solid #dce4ed;background:#fff;min-width:0}
+#regionMapView .regional-brand strong{font-size:17px;font-weight:850;letter-spacing:.3px;white-space:nowrap}#regionMapView .regional-brand strong span{color:#9c7749}#regionMapView .regional-brand small{display:block;font-size:11px;color:#5d7087;margin-top:3px}
+#regionMapView .regional-side{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:10px;padding:15px;overflow:auto;min-height:0;min-width:0;background:#f7f9fb;border-right:1px solid #dce4ed}
+#regionMapView .regional-heading h2{font-size:23px;line-height:1.2;margin:6px 0 3px!important;letter-spacing:-.5px}#regionMapView .regional-offline-tag{font-size:10px;font-weight:800;letter-spacing:1px;color:#526d85}#regionMapView .regional-reference{font-size:12px;color:#687b91;margin:0}
+#regionMapView .regional-search{display:flex;align-items:center;gap:6px;margin:0}#regionMapView .regional-search input{flex:1;min-width:0;background:#fff}#regionMapView #regionFind{background:#1769ef;color:#fff;border-color:#1769ef;white-space:nowrap}#regionMapView .regional-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#regionMapView button,#regionMapView select,#regionMapView input:not([type=checkbox]):not([type=range]){font:inherit;font-weight:600;min-height:42px;max-width:100%;border:1px solid #d6e0ea;border-radius:10px;padding:9px 12px;background:#fff;color:#18334d;box-shadow:none}#regionMapView button{cursor:pointer}#regionMapView button:disabled{opacity:.5;cursor:not-allowed}#regionMapView button:focus-visible,#regionMapView summary:focus-visible,#regionMapView input:focus-visible{outline:3px solid #1769ef;outline-offset:2px}
+#regionMapView .regional-tools,#regionMapView #regionRouteTools{background:#fff;border:1px solid #dce4ed!important;border-radius:12px!important;margin:0!important;padding:12px!important;min-width:0}#regionMapView summary{cursor:pointer;font-weight:700;list-style-position:inside}#regionMapView details[open] summary{margin-bottom:10px}#regionMapView details p{margin:8px 0;font-size:12px;color:#52677e;line-height:1.45}#regionMapView details label{display:block;margin:9px 0;font-size:13px}#regionMapView details select{width:100%;margin-top:5px}#regionMapView .regional-advanced-actions,#regionMapView .actions{display:flex;gap:6px;flex-wrap:wrap}#regionMapView #regionRouteTools .actions>*{max-width:100%}#regionMapView #regionSearchStatus{font-size:12px;margin:0;color:#52677e}#regionMapView #regionSearchStatus:empty,#regionMapView #regionResults:empty{display:none}#regionMapView #regionResults button{width:100%;text-align:left}#regionMapView .regional-credit{margin-top:auto;font-size:11px;color:#64758b;padding-top:6px}#regionMapView a{color:#1757a3}
+#regionMapView .regional-map-surface{grid-column:2;grid-row:1/3;position:relative;min-width:0;min-height:0;overflow:hidden;background:#edf0f3}#regionMapView #regionCanvas{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-height:none;border:0;border-radius:0;touch-action:none;background:#f4f3ed;outline-offset:-3px}
+#regionMapView .regional-float-controls{position:absolute;top:16px;right:16px;display:flex;flex-direction:column;gap:8px;z-index:2}#regionMapView .regional-float-controls button{width:46px;height:46px;min-height:46px;padding:0;display:grid;place-items:center;background:#fff;border:1px solid #dfe5ed;border-radius:12px;box-shadow:0 3px 13px #14283c18;font-size:24px;line-height:1}#regionMapView .regional-float-controls #regionGPS,#regionMapView .regional-float-controls #regionNorth,#regionMapView .regional-float-controls #region3D{font-size:0}#regionMapView #regionGPS::after{content:'◎';font-size:25px}#regionMapView #region3D::after{content:'3D';font-size:14px;font-weight:800}#regionMapView #region3D[aria-pressed=true]{color:#fff;background:#1769ef;border-color:#1769ef}#regionMapView .regional-compass{position:relative}#regionMapView #regionCompassNeedle{position:absolute;left:0;top:0;width:46px;height:46px;display:grid!important;place-items:center;pointer-events:none;font-size:23px!important}#regionMapView #regionNorth::after{content:'N';font-size:9px;align-self:end;margin-bottom:3px;color:#53677b}
+#regionMapView .regional-pitch{display:none;position:absolute;right:70px;top:224px;margin:0;align-items:center;gap:8px;padding:8px;background:#fff;border-radius:10px;box-shadow:0 3px 12px #14283c22;font-size:12px;z-index:2}#regionMapView .regional-map-surface:has(#region3D[aria-pressed=true]) .regional-pitch{display:flex}#regionMapView .regional-pitch input{width:90px;min-width:0;accent-color:#1769ef}
+#regionMapView .regional-map-caption{position:absolute;bottom:16px;left:12px;max-width:calc(100% - 24px);display:flex;align-items:center;gap:5px;border-radius:10px;padding:8px 10px;background:#fffffff2;box-shadow:0 2px 9px #14283c15;font-size:11px;color:#36506a;pointer-events:none}#regionMapView #regionMapStatus{margin:0;font-size:11px;line-height:1.25}#regionMapView .regional-status-dot{width:7px;height:7px;border-radius:50%;background:#2a8a68;flex:none}#regionMapView .regional-map-attribution{position:absolute;bottom:0;right:0;background:#ffffffdd;font-size:9px;padding:2px 5px;color:#51657a;pointer-events:none}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) and (orientation:portrait){#regionMapView.regional-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:58px minmax(0,1fr) minmax(120px,auto)}#regionMapView .regional-brand{grid-column:1;grid-row:1;border-right:0;padding:8px 12px}#regionMapView .regional-map-surface{grid-column:1;grid-row:2}#regionMapView .regional-side{grid-column:1;grid-row:3;max-height:36dvh;gap:7px;padding:10px 12px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #dce4ed;border-right:0;box-shadow:0 -3px 15px #14283c12}#regionMapView .regional-heading h2{display:inline;font-size:16px;margin:0 0 0 7px!important}#regionMapView .regional-heading .regional-reference{display:none}#regionMapView .regional-float-controls{right:10px;top:10px;gap:5px}#regionMapView .regional-float-controls button,#regionMapView #regionCompassNeedle{width:40px;height:40px;min-height:40px}#regionMapView .regional-pitch{right:56px;top:190px}#regionMapView .regional-map-caption{bottom:12px;font-size:10px}#regionMapView .regional-credit{margin-top:0}#regionMapView .regional-tools,#regionMapView #regionRouteTools{padding:9px!important}}
+
+#regionMapView .regional-gps-badge{position:absolute;bottom:50px;left:12px;max-width:calc(100% - 24px);background:#fffffff2;color:#36506a;border-radius:8px;padding:7px 10px;font-size:11px;box-shadow:0 2px 9px #14283c15;pointer-events:none}#regionMapView #regionGPS[aria-pressed=true]{color:#1769ef;border-color:#1769ef}#regionMapView [hidden]{display:none!important}
+
+#regionMapView .regional-panel-toggle{display:none}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) and (orientation:portrait){#regionMapView .regional-heading{position:relative;padding-right:88px;min-height:28px}#regionMapView .regional-panel-toggle{display:block;position:absolute;right:0;top:-2px;min-height:29px;padding:4px 8px;font-size:11px;border-radius:8px}#regionMapView.regional-panel-collapsed{grid-template-rows:58px minmax(0,1fr) auto}#regionMapView.regional-panel-collapsed .regional-side>:not(.regional-heading){display:none!important}}
+#regionMapView .regional-vector-panel{position:absolute;inset:0;z-index:5;visibility:hidden;pointer-events:none;background:#edf0f3}#regionMapView .regional-vector-panel.regional-vector-ready{visibility:visible;pointer-events:auto}#regionMapView .regional-vector-surface{position:absolute;inset:0;overflow:hidden}#regionMapView .regional-vector-bar{position:absolute;left:12px;top:12px;right:65px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;background:#fffffff2;border-radius:10px;box-shadow:0 2px 10px #14283c22}#regionMapView .regional-vector-status{font-size:11px;color:#53677b}#regionMapView .regional-vector-toggle{display:flex;align-items:center;gap:5px}#regionMapView .regional-vector-panel .maplibregl-ctrl button{min-height:29px;padding:0;border:0;border-radius:0}#regionMapView .regional-vector-panel .maplibregl-ctrl-top-right{top:8px;right:8px}
+
+#regionMapView .regional-track-card{background:#fff;border:1px solid #dce4ed;border-radius:12px;padding:12px;min-width:0}#regionMapView .regional-track-card p{margin:7px 0;color:#52677e;font-size:12px;line-height:1.45}#regionMapView .regional-track-card progress{width:100%;height:8px;accent-color:#1769ef;display:block;margin:8px 0}#regionMapView .regional-track-card label{display:flex;align-items:center;gap:6px;font-size:12px;line-height:1.4}
+
+/* RC64: more map space, concise floating status, refined controls. */
+#regionMapView .regional-brand{background:#f7faff}#regionMapView .regional-brand strong{letter-spacing:0;font-size:16px}#regionMapView .regional-brand small{display:none}#regionMapView .regional-side{background:#f8fafc}#regionMapView .regional-offline-tag{color:#1765ba;letter-spacing:.4px}#regionMapView .regional-map-caption{border-radius:16px;background:#fff;box-shadow:0 2px 10px #14283c22;font-weight:600}#regionMapView .regional-float-controls button{border:1px solid #e3eaf2;box-shadow:0 3px 12px #14283c24}#regionMapView #region3D[aria-pressed=true]{background:#dceaff;color:#1765ba}#regionMapView .regional-search input{border-radius:14px}#regionMapView #regionFind{border-radius:12px}#regionMapView .regional-track-card{padding:9px 12px}#regionMapView .regional-track-card p{font-size:12px;margin:4px 0}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) and (orientation:portrait){#regionMapView.regional-shell{grid-template-rows:52px minmax(0,1fr) minmax(100px,auto)}#regionMapView.regional-panel-collapsed{grid-template-rows:52px minmax(0,1fr) auto}#regionMapView .regional-side{max-height:29dvh;border-radius:18px 18px 0 0;padding-top:12px}#regionMapView .regional-heading h2{font-size:15px}#regionMapView .regional-float-controls button{width:44px;height:44px;min-height:44px}#regionMapView .regional-map-caption{bottom:22px}#regionMapView .regional-panel-toggle{color:#1765ba}}
+
+/* RC65: map-first search, collapsible tools and scale. */
+#regionMapView .regional-map-surface>.regional-search{position:absolute;top:12px;left:12px;right:78px;max-width:460px;z-index:3;padding:5px;background:#fff;border-radius:16px;box-shadow:0 4px 18px #14283c26}
+#regionMapView .regional-search input{border:0;min-width:0;font-weight:500;padding:8px 10px;min-height:40px}
+#regionMapView .regional-search #regionFind{background:#1769ef;color:#fff;border:0;min-height:40px;padding:8px 12px}
+#regionMapView .regional-control-stack{display:flex;flex-direction:column;gap:8px}
+#regionMapView .regional-pitch{top:280px}
+#regionMapView.regional-controls-collapsed .regional-pitch{display:none!important}
+#regionMapView .regional-scale{position:absolute;right:12px;bottom:26px;z-index:1;background:#fffffff2;padding:6px 9px;border-radius:8px;display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:650;pointer-events:none;box-shadow:0 2px 8px #14283c16}
+#regionMapView .regional-scale i{display:block;border:2px solid #18334d;border-top:0;height:5px;max-width:100px}
+#regionMapView .regional-map-caption{max-width:calc(100% - 122px)}
+#regionMapView .regional-gps-badge{bottom:72px}
+#regionMapView .regional-heading{overflow-wrap:anywhere}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+#regionMapView .regional-map-surface>.regional-search{top:10px;left:10px;right:66px;padding:3px}
+#regionMapView .regional-search #regionFind{padding:7px 9px;font-size:12px}
+#regionMapView .regional-control-stack{gap:5px}
+#regionMapView .regional-pitch{top:245px;right:62px}
+#regionMapView .regional-side{max-height:31dvh}
+#regionMapView .regional-panel-toggle{white-space:nowrap}
+#regionMapView .regional-heading h2{display:block;margin:2px 0!important}
+#regionMapView .regional-map-caption{bottom:22px}
+}
+
+#regionMapView #regionTerrain{font-size:11px;font-weight:700;color:#41614e}#regionMapView #regionTerrain[aria-pressed=true]{background:#e2efdf;color:#2e6848;border-color:#9abca2}
+
+/* RC71: keep shared search interactive and clear of the vector toolbar. */
+#regionMapView .regional-map-surface.regional-vector-active>.regional-search{z-index:6}
+#regionMapView .regional-vector-active .regional-vector-bar{top:74px}
+#regionMapView .regional-vector-terrain{accent-color:#36784f}
+
+/* RC77 — compact, accessible offline tool sheet, shared by both entry pages. */
+#regionMapView .regional-side{background:#f7faff;gap:8px;scroll-padding:12px;overscroll-behavior:contain}
+#regionMapView .regional-side>*{flex-shrink:0}
+#regionMapView .regional-heading{min-width:0}
+#regionMapView .regional-offline-tag{display:flex;align-items:center;gap:6px;font-size:11px;text-transform:uppercase;letter-spacing:.35px}
+#regionMapView .regional-tool-icon{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:#e7f0ff;color:#1261c9}
+#regionMapView .regional-offline-tag .regional-tool-icon{width:24px;height:24px;border-radius:7px}
+#regionMapView .regional-offline-tag svg{width:16px;height:16px}
+#regionMapView .regional-heading h2{font-size:21px;font-weight:800;line-height:1.2;margin:4px 0!important;overflow-wrap:anywhere}
+#regionMapView .regional-reference{font-size:11px}
+#regionMapView .regional-panel-toggle{border-color:#d4e3f9;background:#f1f6ff;color:#125fbd;font-weight:700}
+#regionMapView #regionSearchStatus{font-size:12px;line-height:1.35;color:#52677e}
+#regionMapView #regionResults{gap:5px;flex-direction:column}
+#regionMapView #regionResults button{display:flex;align-items:center;gap:9px;padding:7px 10px;min-height:44px;background:#fff;border-color:#dce4ed;border-radius:12px;font-size:13px}
+#regionMapView #regionResults .regional-result-text{min-width:0;flex:1;overflow-wrap:anywhere}
+#regionMapView #regionResults button::after{content:'';width:7px;height:7px;border-right:2px solid #6a8099;border-top:2px solid #6a8099;transform:rotate(45deg);flex:none;margin-right:4px}
+#regionMapView #regionResults .regional-tool-icon{width:28px;height:28px;font-weight:800;font-size:16px}
+#regionMapView .regional-track-card{padding:9px 10px;background:#edf4ff;border-color:#d9e6fa;border-radius:14px}
+#regionMapView .regional-track-heading{display:flex;gap:8px;align-items:center;min-width:0}
+#regionMapView .regional-track-heading>div{min-width:0;flex:1}
+#regionMapView .regional-track-heading strong{font-size:14px;font-weight:800}
+#regionMapView .regional-track-heading p{font-size:11px;margin:2px 0;line-height:1.35;overflow-wrap:anywhere;color:#415a75}
+#regionMapView #regionTrackGPS{font-size:11px;color:#125fbd;padding:5px 8px;min-height:40px;flex:none;border-color:#c6d9f3;background:#fff}
+#regionMapView #regionTrackGPS[aria-pressed=true]{background:#1769ef;color:#fff;border-color:#1769ef}
+#regionMapView .regional-follow-row{justify-content:space-between;border-top:1px solid #d6e3f6;margin:8px 0 0;padding:5px 0 0;min-height:34px;font-weight:700;color:#203954}
+#regionMapView #regionFollowGPS{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:42px;height:25px;margin:0;border:1px solid #8295ab;background:#a7b5c6;border-radius:20px;cursor:pointer;transition:background .12s}
+#regionMapView #regionFollowGPS::after{content:'';position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #14283c33;transition:transform .12s}
+#regionMapView #regionFollowGPS:checked{background:#1769ef;border-color:#1769ef}
+#regionMapView #regionFollowGPS:checked::after{transform:translateX(17px)}
+#regionMapView .regional-tools>summary,#regionMapView #regionRouteTools>summary{display:flex;align-items:center;gap:9px;min-height:32px;list-style:none;font-size:13px}
+#regionMapView .regional-tools>summary::-webkit-details-marker,#regionMapView #regionRouteTools>summary::-webkit-details-marker{display:none}
+#regionMapView .regional-tools>summary::after,#regionMapView #regionRouteTools>summary::after{content:'';width:8px;height:8px;border:solid #52677e;border-width:0 2px 2px 0;transform:rotate(45deg);margin-left:auto;flex:none}
+#regionMapView .regional-tools[open]>summary::after,#regionMapView #regionRouteTools[open]>summary::after{transform:rotate(225deg)}
+#regionMapView .regional-tools,#regionMapView #regionRouteTools{padding:7px 10px!important}
+#regionMapView .regional-tools>summary .regional-tool-icon,#regionMapView #regionRouteTools>summary .regional-tool-icon{width:28px;height:28px}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+#regionMapView .regional-side{position:relative;padding:14px 10px calc(9px + env(safe-area-inset-bottom));max-height:31dvh;gap:6px;border-radius:20px 20px 0 0;box-shadow:0 -5px 22px #152d4619}
+#regionMapView .regional-side::before{content:'';position:absolute;top:5px;left:calc(50% - 18px);width:36px;height:4px;background:#b9c7d7;border-radius:5px;pointer-events:none}
+#regionMapView .regional-heading{padding-right:90px}
+#regionMapView .regional-heading h2{font-size:16px;line-height:1.2;margin:3px 0!important}
+#regionMapView .regional-panel-toggle{min-height:34px;padding:5px 8px;top:0}
+#regionMapView.regional-panel-collapsed .regional-side{max-height:none}
+#regionMapView .regional-track-heading strong{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){#regionMapView #regionFollowGPS,#regionMapView #regionFollowGPS::after{transition:none}}
+
+/* Optional larger mobile tool sheet; never takes over the entire map. */
+#regionMapView #regionalPanelSize{display:none}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+#regionMapView .regional-heading{padding-right:120px}
+#regionMapView #regionalPanelSize{display:block;position:absolute;right:78px;top:0;width:36px;min-height:34px;padding:0;font-size:21px;color:#125fbd;background:#f1f6ff;border-color:#d4e3f9}
+#regionMapView.regional-panel-large:not(.regional-panel-collapsed) .regional-side{max-height:56dvh}
+#regionMapView.regional-panel-collapsed #regionalPanelSize{display:none}
+#regionMapView.regional-panel-collapsed .regional-heading{padding-right:88px}
+}
+
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+#regionMapView.regional-panel-large:not(.regional-panel-collapsed) .regional-float-controls{max-height:calc(100% - 64px);overflow-y:auto;scrollbar-width:thin;padding:1px;gap:4px}
+#regionMapView.regional-panel-large:not(.regional-panel-collapsed) .regional-float-controls button,#regionMapView.regional-panel-large:not(.regional-panel-collapsed) #regionCompassNeedle{width:36px;height:36px;min-height:36px;flex:none}
+#regionMapView.regional-panel-large:not(.regional-panel-collapsed) .regional-control-stack{gap:4px}
+}
+
+/* RC79 compact controls */
+#regionMapView #regionRouteTools button{min-height:44px;height:auto;padding:9px 12px;font-size:13px;line-height:1.3;align-self:center}#regionMapView #regionRouteTools label{margin:4px 0}#regionMapView #regionRouteTools p{margin:5px 0}#regionMapView .regional-follow-row input{width:42px!important;height:24px!important;min-height:24px!important;flex:none}#regionMapView #regionVectorInline[hidden]{display:none!important}#regionMapView .regional-float-controls button[aria-pressed=true]{background:#dceaff;border-color:#1769ef;color:#1256b0}#regionMapView .regional-vector-back{font-size:12px}
+
+/* RC80 compact shared controls */
+.rc80-map-shortcuts{display:flex;gap:8px;flex-wrap:wrap}.rc80-map-shortcuts a{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-height:44px;padding:8px 10px;border:1px solid #d1deeb;border-radius:10px;background:#fff;color:#174673;font-size:13px;font-weight:700;text-decoration:none}.rc80-parking-link b{display:inline-grid;place-items:center;background:#1769ef;color:#fff;width:22px;height:22px;border-radius:5px;font-size:16px}#regionMapView #regionFollowGPS{box-sizing:border-box!important;padding:0!important;min-width:42px!important;max-width:42px!important;min-height:24px!important;max-height:24px!important}#regionMapView #regionAdvanced p{font-size:12px;line-height:1.35;margin:4px 0}#regionMapView #regionAdvanced label,#regionMapView #regionRouteTools label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}#regionMapView input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;flex:none;accent-color:#1769ef}#regionMapView .regional-vector-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;background:#fffffff2;font-size:12px}#regionMapView .regional-vector-bar label{display:flex;align-items:center;gap:5px;margin:0;font-size:12px}#regionMapView .regional-vector-bar button{min-height:40px;padding:7px 10px;font-size:12px}#regionMapView .regional-vector-status,#regionMapView .regional-vector-gps-status{font-size:11px;line-height:1.3}#regionMapView .regional-vector-back{font-size:11px}#regionMapView .regional-vector-bar input{width:17px;height:17px;min-height:0;padding:0}
+/* Map-first route library sheet, shared by both map entry points. */
+.map-route-drawer{box-sizing:border-box;width:min(480px,calc(100% - 24px));height:min(760px,calc(100% - 24px));max-width:none;max-height:none;margin:auto 12px auto auto;padding:0;border:1px solid #dce4ed;border-radius:18px;background:#fff;color:#14283c;box-shadow:0 12px 48px #14283c40;overflow:hidden;font:14px system-ui,sans-serif}
+.map-route-drawer[open]{display:flex;flex-direction:column}.map-route-drawer::backdrop{background:#14283c22}.map-route-drawer>header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:8px;border-bottom:1px solid #dce4ed;flex:none}.map-route-drawer>header strong{font-size:18px}.map-route-drawer>header button{min-width:44px;height:44px;padding:0;border:1px solid #d4dfed;border-radius:12px;background:#f5f8fc;color:#14283c;font-size:24px;cursor:pointer}.map-route-drawer>iframe{width:100%;flex:1;min-height:0;border:0;background:#f5f8fc}
+@media(max-width:600px){.map-route-drawer{width:100%;height:76vh;height:76dvh;margin:auto 0 0;border-radius:20px 20px 0 0;border-bottom:0}.map-route-drawer>header{padding:7px 12px}}
+
+/* RC82 compact vector map controls */
+#regionMapView .regional-vector-bar label{white-space:nowrap;min-height:36px;padding:0 8px;border:1px solid #d1deeb;border-radius:9px;background:#fff;display:inline-flex;align-items:center;gap:6px}#regionMapView .regional-vector-bar label:has(input:checked){background:#e7f0ff;border-color:#1769ef;color:#1558bd}#regionMapView .regional-vector-bar input[type=checkbox]{appearance:auto!important;width:16px!important;height:16px!important;margin:0!important;flex:0 0 16px}#regionMapView .regional-vector-status{flex-basis:100%;font-size:11px;overflow-wrap:anywhere}
+
+.map-route-drawer > header .map-drawer-switch{margin-left:auto;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #c8d9ee;background:#eff5ff;color:#1758b7;font-weight:650;font-size:13px}.map-route-drawer > header strong{min-width:0}
+
+/* RC86 compact nearby places */
+#regionMapView .rc86-place-panel{margin:8px 0;padding:10px;border:1px solid #d6dfeb;border-radius:14px;background:#fff}#regionMapView .rc86-place-head{display:flex;align-items:center;justify-content:space-between;gap:8px}#regionMapView .rc86-place-head button{min-height:36px;min-width:36px;padding:4px 8px}#regionMapView #regionPlaceStatus{font-size:12px;color:#53677e;margin:6px 0}#regionMapView #regionPlaceResults{display:grid;gap:6px}#regionMapView #regionPlaceResults button{min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:13px;padding:8px 10px}#regionMapView #regionPlaceResults small{font-size:11px;color:#53677e}#regionMapView .rc80-map-shortcuts button{min-height:40px;border:1px solid #d6dfeb;border-radius:10px;background:#fff;color:#174e9c;padding:7px 10px;font-size:13px;font-weight:700}#regionMapView .rc80-map-shortcuts{flex-wrap:wrap}
+
+/* RC87 selected rail reference */
+.rail-preview-card{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:8px 0;background:#eef5ff;border:1px solid #d3e2f5;border-radius:12px}.rail-preview-card[hidden]{display:none!important}.rail-preview-card>div{flex:1;min-width:0}.rail-preview-card strong,.rail-preview-card small{display:block;overflow-wrap:anywhere}.rail-preview-card strong{font-size:14px}.rail-preview-card small{font-size:12px;color:#465d75;margin-top:3px}.rail-preview-card button{flex:none;min-height:44px}
+
+/* RC90: consistent compact route and rail actions, no empty controls. */
+#regionMapView #regionRouteTools .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:center}#regionMapView #regionRouteTools .actions label{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px}#regionMapView #regionRouteTools .actions select{flex:1;min-width:0;max-width:68%;min-height:40px}#regionMapView #regionRouteTools button{width:100%;min-height:44px}#regionMapView #regionRouteTools [hidden]{display:none!important}#regionMapView .rail-preview-card{flex-wrap:wrap;gap:6px;padding:8px 10px}#regionMapView .rail-preview-card>div{flex-basis:100%}#regionMapView .rail-preview-card button{flex:1;min-height:40px;padding:6px 10px}#regionMapView .rc86-place-panel{padding:8px}#regionMapView #regionPlaceStatus{margin:4px 0}
+
+/* RC91: selected rail overlay status, compact vector toolbar */
+#regionMapView .regional-vector-rail-note:not([hidden]){font-size:11px;line-height:1.25;font-weight:700;color:#174673;background:#fff;border:1px solid #c6d7ea;border-radius:7px;padding:5px 8px}
+@media(max-width:600px){#regionMapView .regional-vector-bar{gap:4px;left:8px;right:45px}#regionMapView .regional-vector-bar label{min-height:34px;font-size:11px;padding:0 6px}#regionMapView .regional-vector-bar button{min-height:34px;font-size:11px;padding:5px 8px}#regionMapView .regional-vector-status{font-size:11px;line-height:1.2}}
+
+/* RC93: fixed-size responsive offline actions and compact layer control */
+#regionMapView .rc80-map-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#regionMapView .rc80-map-shortcuts>*{min-width:0;width:100%;min-height:44px;overflow-wrap:normal;word-break:normal;white-space:normal;box-sizing:border-box;text-align:center}
+#regionMapView .regional-vector-bar{width:max-content;max-width:calc(100% - 65px);right:auto;align-items:center}
+#regionMapView .regional-vector-bar.rc93-layers-collapsed{padding:4px;background:transparent;box-shadow:none}
+#regionMapView .regional-vector-bar.rc93-layers-collapsed>:not(.rc93-layer-toggle):not(.regional-vector-rail-note){display:none!important}
+#regionMapView .rc93-layer-toggle{min-height:40px;background:white;color:#174673;border:1px solid #c6d7ea;border-radius:9px;font-weight:700;padding:8px 12px}
+.rc93-rail-stop span{display:block;position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;background:#fff;color:#14283c;border-radius:4px;padding:2px 4px;pointer-events:none}
+
+#regionMapView #regionSwitchMap{flex:0 0 auto;min-height:40px;padding:7px 9px}
+#regionMapView .regional-brand:has(#regionSwitchMap){gap:5px;padding-left:10px;padding-right:10px}
+#regionMapView .regional-brand:has(#regionSwitchMap) strong{font-size:14px;white-space:normal}
+#regionMapView .regional-vector-bar .regional-vector-status{max-width:380px;white-space:normal}
+
+/* RC95: keep the live rail iframe mounted when the passenger views the map. */
+.map-route-drawer.rail-map-drawer{position:fixed;inset:12px 12px 12px auto;margin:0;z-index:12000;height:min(760px,calc(100dvh - 24px));}
+.map-route-drawer.rail-docked{height:auto;inset:auto 12px 12px auto;max-height:45dvh;}
+.rail-dock-status{padding:9px 14px;font-size:13px;line-height:1.4;background:#eff5ff;color:#173451;overflow:auto;max-height:24dvh;overflow-wrap:anywhere;}
+.rail-dock-status[hidden],.map-route-drawer button[hidden]{display:none!important;}
+.map-route-drawer:not(.rail-docked) .rail-dock-status{display:none;}
+.map-route-drawer.rail-docked>iframe{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
+.map-route-drawer.rail-docked>header .map-drawer-switch:not(:last-of-type){margin-left:0;}
+@media(max-width:600px){.map-route-drawer.rail-map-drawer{inset:auto 0 0;width:100%;height:76dvh;}.map-route-drawer.rail-docked{height:auto;max-height:40dvh;}.map-route-drawer.rail-map-drawer>header strong{font-size:15px;}.map-route-drawer.rail-map-drawer>header button{min-width:36px;}.map-route-drawer.rail-docked>header{flex-wrap:wrap;}}
+
+.rail-dock-status[data-coverage="unavailable"]::before{content:"Journey outside this map or map busy. Guidance remains available.";display:block;font-size:12px;font-weight:600;margin-bottom:4px;}
+
+.rail-dock-action{display:block;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:10px;background:#1769ef;color:white;font-weight:650;font-size:14px}.rail-dock-action:disabled{opacity:.55}.rail-dock-action[hidden]{display:none!important}
+
+#regionMapView .rc115-dem-controls{display:flex;gap:4px;align-items:center;flex-wrap:wrap;max-width:360px}#regionMapView .rc115-dem-note{font-size:11px;max-width:100%;line-height:1.3}#regionMapView .rc115-dem-controls button[aria-pressed="true"]{background:#e7f0ff;color:#1558bd}

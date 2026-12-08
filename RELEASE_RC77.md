@@ -1,0 +1,7 @@
+# Marauder’s Map 1.0 RC77 — Offline tools and local material images
+
+Both offline map entry points now share the compact tool sheet: concise result counts, icon-led result rows, route progress, a Start/Stop GPS action, a Follow GPS switch, and compact collapsible Saved routes, Plan driving route and Map settings. Expand/reduce and Hide tools leave the map visible. GPS does not start automatically from the Follow GPS switch. Existing route and GPS checks remain.
+
+Map settings > Local building textures accepts a PNG/JPEG/WebP up to 2 MB and 1024 × 1024 pixels for one mapped material at a time. The selected images are decoded locally, kept in memory for the viewer session and applied to suitable building faces at close zoom in the Canvas renderer and combined terrain preview. Images are never uploaded or persisted; clear textures or close the viewer to release images. Use only owned or licensed images. Repeating generic material textures are not photographic models of specific buildings. No real image or landmark assets are bundled. Optional MapLibre rendering does not use these textures. Existing procedural styles remain the fallback.
+
+Standard 2D remains default. Continuous live 3D guidance, custom glTF landmark models, real nationwide maps, MapLibre runtime, physical navigation and real offline reload remain outstanding. No GitHub or Netlify changes. Installation is optional using Install-RC77.command, with --no-source-setup --no-vector available. Existing local data is preserved.

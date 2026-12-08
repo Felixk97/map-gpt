@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),H=require('../assets/history'),P=require('../assets/plus-tolls'),N=require('../assets/nawira');
+const when='2026-11-25T08:15',idx=H.slot(when),profile=Buffer.alloc(384);profile[idx]=50;
+assert.equal(idx,33);assert.equal(H.slot('2026-11-28T08:15'),225);
+const a=[101.7,3.1],b=[101.71,3.1],route={duration:600,geometry:{coordinates:[a,b]},tollStatus:'toll'};
+let r=H.score(route,[['road','Road',10,[a,b],profile.toString('base64')]],when);assert.equal(r.seconds,1200);assert(r.coverage>.99);
+let bad=H.score(route,[['road','Road',10,[b,a],profile.toString('base64')]],when);assert.equal(bad.seconds,null);assert.equal(bad.coverage,0);
+let partial=H.score(route,[['road','Road',10,[a,[101.702,3.1]],profile.toString('base64')]],when);assert.equal(partial.seconds,null);
+assert.equal(H.score({...route,traffic:true},[],when),null);
+let rates={generatedAt:'fixture',routes:[{entryPlazaId:1,entryPlaza:'ALPHA',exitPlazaId:2,exitPlaza:'BETA',rates:[{vehicleClass:1,rateRM:5.5}]}]};let db=P.prepare(rates,[{name:'Plaza Tol Alpha',coord:[101.701,3.1]},{name:'Beta Toll Plaza',coord:[101.709,3.1]},{name:'Betax',coord:b}]);assert.equal(db.plazas.length,2);let t=N.tolls(route,{fixed:[],closed:[],booths:[]});P.merge(route,t,db);assert.equal(t.sum,5.5);assert.equal(t.noToll,false);assert.match(t.known[0].name,/PLUS/);let reverse=P.estimate({...route,geometry:{coordinates:[b,a]}},db);assert(reverse.warning);let wrong=P.estimate({...route,geometry:{coordinates:[[101.7,3.102],[101.71,3.102]]}},db);assert.equal(wrong,null);assert.equal(P.prepare({...rates,routes:[...rates.routes,{entryPlazaId:3,entryPlaza:'ALPHA',exitPlazaId:2,exitPlaza:'BETA',rates:[{vehicleClass:1,rateRM:6}]}]},[{name:'ALPHA',coord:a},{name:'BETA',coord:b}]).plazas.length,1);
+console.log('V16 historical scenario coverage/direction/traffic guard and PLUS exact directional match tests passed.');

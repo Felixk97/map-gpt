@@ -1,0 +1,7 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),P=require('../assets/parked-vehicle');
+const now=Date.now(),f={coord:[101.7,3.1],accuracy:5,time:now,speed:0};
+function storage(){const m=new Map();return {getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),m};}
+test('parking save requires fresh accurate stationary GPS; failed updates preserve prior record',()=>{const s=storage(),p=P.save(s,f,' B2 / 18 ',now);assert.equal(p.note,'B2 / 18');for(const bad of [{speed:null},{speed:1},{speed:-1},{accuracy:16},{time:now-10001},{time:now+2000},{coord:[181,3]}])assert.throws(()=>P.save(s,{...f,...bad},'',now));assert.deepEqual(P.read(s),p);});
+test('parking reference replacement, deletion and independent local storage',()=>{const s=storage(),p=P.save(s,f,'x'.repeat(200),now);assert.equal(p.note.length,120);const newer=P.save(s,{...f,coord:[101.701,3.1],time:now+1},'',now+1);assert(!P.same(p,newer));assert(P.same(newer,P.read(s)));s.setItem('unrelated','keep');P.clear(s);assert.equal(P.read(s),null);assert.equal(s.getItem('unrelated'),'keep');});
+test('return route requires distinct nearby point and fresh fix; driving needs stationary speed',()=>{const s=storage(),p=P.save(s,f,'',now),near={...f,coord:[101.701,3.1],speed:null};assert(P.canReturn(near,'walk',p,now));assert(!P.canReturn(near,'drive',p,now));assert(!P.canReturn(f,'walk',p,now));assert(!P.canReturn({...near,coord:[101.8,3.1]},'walk',p,now));assert(!P.canReturn(near,'walk',p,now+10001));});

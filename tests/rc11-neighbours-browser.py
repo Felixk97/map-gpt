@@ -1,0 +1,11 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from browser_config import browser_options
+import re
+root=Path(__file__).resolve().parents[1]
+with sync_playwright() as pw:
+ b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox']);p=b.new_page(viewport={'width':1000,'height':850});p.set_default_timeout(10000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ p.set_content(re.sub(r'<script\b[^>]*>.*?</script>','',(root/'offline-area.html').read_text(),flags=re.S));p.add_script_tag(path=str(root/'assets/regional-view.js'))
+ p.evaluate('''()=>{let chunks=[{id:'a',center:[101.7,3.1],size:4000},{id:'b',center:[101.733,3.1],size:4000},{id:'c',center:[101.766,3.1],size:4000}];window.reads=[];window.network=0;window.fetch=()=>{network++;throw Error('Network disallowed')};window.viewer=RegionalView.mount(document.querySelector('#regionMapView'),{pack:{name:'Test only',sourceDate:'2026-11-30',chunks},chunks,read:async c=>{reads.push(c.id);let [x,y]=c.center;return {box:RegionalView.bounds(c),features:[{kind:'road',subtype:'primary',wayId:c.id,label:'Jalan '+c.id.toUpperCase(),points:[[x-.018,y],[x+.018,y]]},{kind:'road',subtype:'residential',label:'Street '+c.id,points:[[x,y-.014],[x,y+.014]]},{kind:'point',subtype:'clinic',label:'Clinic '+c.id,points:[[x,y]]}]}}})}''')
+ p.wait_for_function('!viewer.view().loading');assert p.evaluate('viewer.view().visible>=2');p.locator('#regionQuery').fill('Jalan A');p.locator('#regionFind').click();p.get_by_role('button',name='Jalan A · primary',exact=True).wait_for();p.get_by_role('button',name='Jalan A · primary',exact=True).click();p.wait_for_function('!viewer.view().loading && Math.abs(viewer.view().center[0]-101.718)<.002');assert p.evaluate('reads.includes("a")&&reads.includes("c")&&network===0');p.locator('#regionCanvas').screenshot(path='/mnt/data/rc11-regional-fixture.png');p.locator('#regionOverview').click();p.wait_for_function('!viewer.view().loading && viewer.view().visible===3');p.locator('#regionMapClose').click();assert p.locator('#regionMapView').is_hidden();assert not errors,errors;b.close()
+print('RC11 neighboring sections, cross-region search, regional overview, and network-free renderer passed using synthetic fixtures.')

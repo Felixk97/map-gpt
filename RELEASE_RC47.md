@@ -1,0 +1,8 @@
+# 1.0 RC47 — Bounded alternative offline corridors
+
+- Keep RC46's initial rectangular or diagonal scope. For scoped searches, derive up to two distinct padded bent corridors on opposite sides of the direct line. Each includes every saved section intersecting the chosen corridor and must introduce new coverage. Do not truncate section lists.
+- Retry only when the worker reports no connected path or no nearby connected mapped endpoint. No retry for invalid data, worker failures, resource-budget failures or same-node endpoints. All attempts share one 45-second deadline (including section reads) and individually retain the 64-section, 1.2-million-road-point and 30,000-turn-rule caps. The first successful reference preview wins; alternatives are not compared for optimality.
+- Use the original endpoints and road preferences throughout retries. Cancellation, viewer closure, preference changes, route replacement and stationary-GPS safeguards remain in force. Ignore obsolete worker responses, terminate the old worker before retrying, and preserve the prior route for cancelled GPS replacements.
+- Show alternate attempt progress and limited search coverage. No live driving guidance or moving rerouting added. Amap, GitHub and Netlify unchanged.
+
+Validation: 224 Node regression cases passed; actual offline route-worker browser test with a synthetic 108-section road graph confirmed a successful retry and cancellation of a delayed second-worker response. Existing cross-package vector simulation and GPS replacement browser checks passed. Public staging/preflight passed. Actual road coverage, GPS, WebGL and physical navigation remain unverified.

@@ -1,0 +1,65 @@
+name: Android compile verification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - 'tests/**'
+      - 'netlify/**'
+      - 'assets/**'
+      - 'data/**'
+      - '*.html'
+      - 'app.webmanifest'
+      - 'scripts/install-offline-maplibre.py'
+      - '.github/workflows/android-compile.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'tests/**'
+      - 'netlify/**'
+      - 'assets/**'
+      - 'data/**'
+      - '*.html'
+      - 'app.webmanifest'
+      - 'scripts/install-offline-maplibre.py'
+      - '.github/workflows/android-compile.yml'
+permissions:
+  contents: read
+concurrency:
+  group: android-compile-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - name: Install Android platform and build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install pinned local renderer
+        run: python3 scripts/install-offline-maplibre.py
+      - name: Run configuration and synthetic routing checks
+        run: python3 android/self-test.py
+      - name: Compile debug APK with placeholder key
+        run: python3 android/build-release.py --compile-only
+      - name: Verify debug APK identity and offline workspace
+        run: |
+          set -euo pipefail
+          python3 android/verify-debug-apk.py | tee -a "$GITHUB_STEP_SUMMARY"
+          echo 'Debug compilation only; no production signing, live API access or device verification.' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const P=require('../assets/route-places'), C=require('../assets/transit-guide');
+const entrances=[{name:'Main',coord:[101,3],entrance:'main',wheelchair:'no'},{name:'Side',coord:[101.001,3],wheelchair:'yes'},{name:'Unknown',coord:[101.002,3]}];
+assert.equal(P.rankEntrances(entrances,[101,3],[101,3],true)[0].name,'Side');
+assert.equal(P.rankEntrances(entrances,[101,3],[101,3],false)[0].name,'Main');
+const osm=tags=>({type:'node',id:1,lon:101,lat:3,tags});
+assert.equal(P.osmPlaces([osm({amenity:'toilets',wheelchair:'yes'})],'accessible_toilet').length,1);
+assert.equal(P.osmPlaces([osm({amenity:'toilets'})],'accessible_toilet').length,0);
+assert.equal(P.osmPlaces([osm({amenity:'toilets',wheelchair:'yes',access:'private'})],'accessible_toilet').length,0);
+assert.match(P.corridorQuery([[101,3],[101.001,3]],'shelter'),/amenity.*shelter/);
+assert.match(P.corridorQuery([[101,3],[101.001,3]],'accessible_toilet'),/toilets:wheelchair/);
+const ride={kind:'rail',from:'A',to:'B',boardingAccess:[{name:'Near',coord:[101,3]},{name:'Lift entrance',coord:[101.001,3],accessible:true}]};
+let j={legs:[{kind:'walk',coords:[[101,3],[101,3]]},ride]};C.accessPlan(j,true);assert.equal(j.legs[0].accessPoint.name,'Lift entrance');
+let j2={legs:[{kind:'walk',coords:[[101,3],[101,3]]},{...ride,boardingAccess:[{name:'Unknown',coord:[101,3]}]}]};C.accessPlan(j2,true);assert.equal(j2.legs[0].accessPoint,undefined);
+console.log('V56 entrance preference, accessible facility filters and published accessible station entry checks passed');

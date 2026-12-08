@@ -1,0 +1,9 @@
+# Marauder’s Map Malaysia — 1.0 RC114
+
+- Online vector building toggle now displays actual positive-height extrusion geometry, zooms to at least 17 and pitches to 60 degrees; it respects provider hide_3d flags, bounds height and base, and does not invent an additional height. OpenMapTiles provider render heights may themselves be estimated. Geometry hits are not proof of visible facades.
+- Optional online 3D terrain uses MapLibre raster-dem/setTerrain and AWS Terrain Tiles Terrarium PNGs, exaggeration 1. Disabled by default; guards active guidance, unavailable renderer and offline activation. Source failure or initial 18s timeout removes the optional terrain and retains the base map. Terrain is display-only, not routing elevation. Saved-map terrain still uses surface shading/contours, not a displaced mesh. Provider terms, attribution and availability apply; see https://registry.opendata.aws/terrain-tiles/ and https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
+- AMap independent preview has explicit retry after failed initialization; no credential or deployment changes, no live Malaysian coverage or lane guidance verification.
+- Consolidated MacBook, Android and field checklist in DEVICE_TEST_RC114.md. No real-device or live-provider tests performed.
+- Cache v203, unchanged 71 resources. GitHub and Netlify unchanged.
+
+Verification: 430/430 Node regression tests; 305 JavaScript/inline script syntax checks; two focused Chromium simulations (RC114 optional terrain and AMap failure/retry with mocked renderer and network, RC113 language and shortcuts). Fresh install and RC113 upgrade passed with `--no-source-setup --no-vector`; all data hashes including sentinel match. Public preflight passed (12 pages, 71 cache resources, 216 references). See DEVICE_TEST_RC114.md for real device acceptance.

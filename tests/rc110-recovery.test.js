@@ -1,0 +1,5 @@
+const test=require('node:test'),assert=require('node:assert/strict'),D=require('../assets/navigation-recovery');
+const base={name:'Final',coord:[101.73,3],preference:'avoid',time:100};
+test('ordered recovery retains only validated remaining stops and destination',()=>{const draft={...base,mode:'drive',stops:[{name:' Stop B ',coord:[101.72,3],gps:[1],geometry:[1]}],origin:[0,0]};assert.deepEqual(D.validate(draft,100),{...base,mode:'drive',stops:[{name:'Stop B',coord:[101.72,3]}]});});
+test('recovery rejects invalid modes, invalid stops, excess stops and transit with driving stops',()=>{const stop={name:'Stop',coord:[101,3]};for(const x of [{mode:'cycle'},{mode:'rail',stops:[stop]},{mode:'drive',stops:Array(6).fill(stop)},{mode:'drive',stops:[{...stop,coord:[101,99]}]},{mode:'drive',stops:[null]}])assert.equal(D.validate({...base,...x},100),null);});
+test('transit recovery is destination only, with no stale departure or ride instructions',()=>{assert.deepEqual(D.validate({...base,mode:'rail',depart:100,steps:[1],index:5},100),{...base,mode:'rail'});});

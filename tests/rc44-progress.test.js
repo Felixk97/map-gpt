@@ -1,0 +1,6 @@
+'use strict';const {test}=require('node:test'),assert=require('node:assert/strict'),P=require('../assets/regional-progress');
+const t=1700000000000,from=[101.7,3.1],to=[101.702,3.1],route={points:[from,to]};
+const f=(coord,dt,accuracy=5)=>({coord,time:t+dt,accuracy,speed:0});const update=(g,coord,dt)=>g.update(f(coord,dt),t+dt);
+test('burst GPS readings do not establish sustained deviation or mapped endpoint proximity',()=>{const g=P.create();g.reset(route);const off=[101.701,3.101];for(const dt of [0,10,20,1000])assert.equal(update(g,off,dt).state,'checking');assert.equal(update(g,off,2000).state,'off-route');assert.equal(update(g,to,3000).nearEnd,false);assert.equal(update(g,to,3010).nearEnd,false);assert.equal(update(g,to,4000).nearEnd,true);});
+test('duplicate stale readings cannot reset newer evidence; expired evidence is cleared',()=>{const g=P.create();g.reset(route);update(g,to,1000);assert.equal(g.update(f(from,0),t+10500).state,'duplicate');assert.equal(g.update(f(from,0),t+12000).state,'weak');assert.equal(update(g,to,12001).nearEnd,false);});
+test('zero-length mapped route cannot report progress or arrival',()=>{const g=P.create();g.reset({points:[from,from]});assert.equal(update(g,from,0).state,'no-route');});

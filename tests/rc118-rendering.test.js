@@ -1,0 +1,6 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),V=require('../assets/offline-vector');
+const profile=(o)=>V.renderProfile({dpr:3,memory:8,cores:8,saveData:false,compact:false,...o});
+test('adaptive renderer limits high-DPI pixel workload without disabling 3D',()=>{assert.deepEqual(profile({memory:4}),{mode:'Economy',pixelRatio:1,maxCanvasSize:[2048,2048]});assert.equal(profile({cores:4}).pixelRatio,1);assert.equal(profile({saveData:true}).pixelRatio,1);assert.equal(profile({compact:true}).pixelRatio,1.5);assert.equal(profile({}).pixelRatio,2);assert.equal(profile({dpr:NaN}).pixelRatio,1);});
+test('graphics loss triggers fallback once and releases the listener',async()=>{const handlers=new Map();let n=0;const map={on:(k,f)=>handlers.set(k,f),off:(k,f)=>{assert.equal(handlers.get(k),f);handlers.delete(k)}};const close=V.watchContext(map,()=>n++);handlers.get('webglcontextlost')();handlers.get('webglcontextlost')();assert.equal(n,0);await Promise.resolve();assert.equal(n,1);close();close();assert.equal(handlers.size,0);});
+test('closing renderer cancels pending graphics fallback',async()=>{let fn,n=0;const close=V.watchContext({on:(k,f)=>fn=f,off:()=>{}},()=>n++);fn();close();await Promise.resolve();assert.equal(n,0);});

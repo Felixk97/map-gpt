@@ -1,0 +1,159 @@
+.transit-guide[hidden]{display:none!important}.transit-guide{position:absolute;z-index:9;bottom:68px;left:12px;width:min(390px,calc(100% - 24px));max-height:calc(100% - 90px);overflow:auto;overscroll-behavior:contain;background:#162b43;color:#fff;box-shadow:0 4px 24px #0d253c44;border-radius:13px;padding:12px;box-sizing:border-box;font-size:13px;line-height:1.35}.transit-guide header{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#afc6df;text-transform:uppercase;letter-spacing:.4px}.transit-guide strong{display:block;font-size:19px;line-height:1.25;margin:4px 0;overflow-wrap:anywhere}.transit-guide p{margin:5px 0;overflow-wrap:anywhere}.transit-guide #tgTime{background:#244b76;padding:7px 9px;border-radius:7px;color:#fff}.transit-guide small{color:#c3d5e8;font-size:11px;display:block;overflow-wrap:anywhere}.tg-actions{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}.transit-guide button{border:0;background:#34516d;color:#fff;border-radius:7px;padding:8px 10px;font:inherit;cursor:pointer;min-height:36px}.transit-guide button[hidden]{display:none!important}.transit-guide #tgNext{flex:1;background:#3478eb;font-weight:700}.tg-secondary button{font-size:11px;flex:1;min-width:75px}.transit-guide header button{padding:4px 10px;min-height:28px}.transit-guide-start{background:#246bfe!important;color:white!important;font-weight:700!important;width:100%;margin:4px 0 10px}.transit-guide:focus-within{outline:2px solid #79aaff;outline-offset:1px}@media(max-width:760px){.transit-guide{bottom:48px;left:8px;width:calc(100% - 16px);max-height:calc(100% - 62px);padding:9px}.transit-guide strong{font-size:16px}.transit-guide button{min-height:35px}}
+
+#tgWalk[hidden],#tgLast[hidden],#navNextLeg[hidden]{display:none!important}#tgLast{background:#57452b;color:#ffe3aa;padding:7px 9px;border-radius:7px}#tgWalk{background:#244b76;border-radius:8px;padding:8px;margin:6px 0}#tgWalkInstruction{font-size:15px}#tgWalkNext{width:100%}#navNextLeg{background:#17633f;color:#fff;border:0;border-radius:8px;padding:10px;width:100%;font-weight:700;margin:5px 0}
+#tgRisk[hidden],#tgPlatform[hidden],#tgAccess[hidden],#tgWrong[hidden]{display:none!important}#tgPlatform,#tgAccess,#tgRisk,#tgWrong{border-radius:7px;padding:7px 9px;background:#244b76;color:#fff;margin:6px 0}#tgPlatform{font-weight:700}#tgRisk[data-state=tight]{background:#57452b;color:#ffe3aa}#tgRisk[data-state=missed],#tgRisk[data-state=last-missed],#tgWrong{background:#672f37;color:#ffe5e5}#tgAccessMap{width:100%}
+
+#tgPlatformCheck{padding:8px;border:1px solid #7895af;border-radius:8px;margin:6px 0}#tgPlatformCheck input{display:block;width:100%;box-sizing:border-box;margin:5px 0;padding:8px;border-radius:6px;border:1px solid #7895af;color:#10253c;background:#fff}#tgPlatformResult{color:#ffe3aa}#tgWalkCue{color:#ffe3aa}#tgWalkRemaining{font-weight:700}#tgContinueWrong{width:100%;margin-bottom:6px}.journey-risk-tag{display:block;font-weight:700}.journey-risk-tag[data-state=tight]{color:#a45d00}.journey-risk-tag[data-state=missed],.journey-risk-tag[data-state=last-missed]{color:#b42336}
+
+#tgWalkOff{background:#672f37;color:#ffe5e5;border-radius:6px;padding:7px}
+#tgBoardingBrief{padding:10px 12px;border:1px solid #64748b;border-radius:10px;margin:8px 0}#tgBoardingBrief p{margin:4px 0}#tgBoardingLine{display:block;font-size:1rem}#tgBoardingDirection{font-weight:700}#tgBoardConfirm{padding:8px 0}#tgBoardConfirm label{display:flex;align-items:flex-start;gap:8px;margin:7px 0;font-size:.9rem}#tgBoardConfirm label[hidden],#tgBoardingBrief[hidden],#tgBoardConfirm[hidden],#tgIndoor[hidden]{display:none!important}#tgBoardConfirm input{flex:none;width:19px;height:19px}#tgPlatform:not([hidden]){font-weight:800;font-size:1.05rem}#tgNext:disabled{opacity:.5;cursor:not-allowed}#tgIndoor ol{padding-left:24px}#tgIndoor li{margin:4px 0}
+
+#tgArrival[hidden]{display:none!important}#tgArrival{background:#fff1c2;color:#2e2107;border:3px solid #d79418;border-radius:12px;padding:14px;margin:10px 0;box-shadow:0 4px 12px #0004}#tgArrival strong{font-size:20px}#tgArrival button{background:#573b10;color:#fff;width:100%;margin-top:6px}#tgArrivalNext{font-weight:700}#tgAlertStatus{margin:6px 0}
+
+#tgStationGuide[hidden]{display:none!important}#tgStationGuide{background:#203c59;border:1px solid #8fb4d2;border-radius:10px;padding:12px;margin:8px 0;color:#fff}#tgStationTitle{display:block;font-size:17px}#tgStationGate{color:#ffe3aa;font-weight:700}#tgStationSteps{padding-left:23px;margin:8px 0}#tgStationSteps li{margin:6px 0;line-height:1.45}#tgStationSources a{color:#b8deff;text-decoration:underline}
+
+#tgMissed,#tgExtras,#tgWalkHeading{padding:10px;border-radius:8px;margin:7px 0;background:#244b76;color:#fff}#tgMissed{background:#672f37;color:#ffe5e5}#tgMissed[hidden],#tgExtras[hidden],#tgWalkHeading[hidden]{display:none!important}#tgExtras a{color:#d0e5ff}#tgExtras input,#tgExtras select{box-sizing:border-box;width:100%;margin:5px 0;padding:9px;border-radius:6px;border:1px solid #7895af;background:white;color:#142439}#tgExtras button{margin:3px 3px 3px 0}
+
+#tgAccessibility{border:1px solid #93acc4;padding:10px;border-radius:8px;margin:8px 0}#tgAccessibility label{display:block;margin:9px 0}#tgAccessibility input{width:19px;height:19px;vertical-align:middle}#tgAccessibility select{display:block;width:100%;font:inherit;min-height:44px}#tgAccessibility button{margin:5px 3px 3px 0;min-height:44px}#tgWalkUpdate{font-weight:700} .transit-guide.tg-large{font-size:18px;line-height:1.55}.transit-guide.tg-large strong{font-size:23px}.transit-guide.tg-large button,.transit-guide.tg-large small{font-size:16px;min-height:44px}.transit-guide.tg-large #tgWalkInstruction{font-size:23px}.transit-guide.tg-contrast,.transit-guide.tg-contrast #tgWalk,.transit-guide.tg-contrast #tgTime,.transit-guide.tg-contrast .card,.transit-guide.tg-contrast .notice{background:#000;color:#fff;border:1px solid #fff}.transit-guide.tg-contrast button{background:#fff!important;color:#000!important;border:2px solid #fff}.transit-guide.tg-contrast small,.transit-guide.tg-contrast header,.transit-guide.tg-contrast a{color:#fff}.transit-guide button:focus-visible,.transit-guide input:focus-visible,.transit-guide select:focus-visible{outline:3px solid #ffcf40;outline-offset:3px}
+
+/* V58 simple navigation: hide only supplementary non-critical presentation. */
+.transit-guide.tg-simple #tgExtras,.transit-guide.tg-simple #tgWalkHeading,.transit-guide.tg-simple #tgStopProgress{display:none!important}.transit-guide.tg-simple #tgTitle,.transit-guide.tg-simple #tgWalkInstruction{font-size:1.35rem;line-height:1.4}.transit-guide.tg-simple button{min-height:44px}.transit-guide #tgRestPanel button{min-height:44px}
+/* V62: dedicated pedestrian map view, retains access to all guide controls. */
+#walkDashboard[hidden]{display:none!important}#walkDashboard{background:#203e5d;border-radius:10px;padding:10px;margin:7px 0;line-height:1.4}#walkDashboard #wdDistance{font-size:clamp(24px,5vw,38px);margin:6px 0 0}#wdInstruction{font-size:1.2em;font-weight:700}#wdNext{padding-left:22px;margin:8px 0}#wdNext li{padding:4px 0}#wdNext li:first-child::before{content:'Then: ';font-weight:700}#wdDiagram svg{display:block;width:min(100%,240px);max-height:150px;margin:auto;background:#12283d;border-radius:8px}#wdDiagram:empty{display:none}#wdArrival{border-left:4px solid #ffd166;padding:8px;background:#463b27;color:#fff3d5}.walk-dash-controls{display:flex;gap:6px;flex-wrap:wrap}.walk-dash-controls button{flex:1;min-height:44px}#walkDashboard a{display:inline-block;color:#d8eaff;padding:9px 2px;text-decoration:underline}#walkDashboard details{margin-top:8px}.tg-contrast #walkDashboard{background:#000;border:2px solid #fff}.tg-contrast #wdDiagram svg{background:#000}.tg-large #wdInstruction{font-size:1.4em}.app.walk-fullscreen{display:block!important;height:100dvh!important;overflow:hidden!important}.app.walk-fullscreen>.sidebar{display:none!important}.app.walk-fullscreen>.map-wrap{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;min-height:0!important;z-index:30}.app.walk-fullscreen .transit-guide{position:absolute;left:8px;right:8px;bottom: max(12px,env(safe-area-inset-bottom));width:min(430px,calc(100% - 16px));max-height:55%;z-index:15;overscroll-behavior:contain}.app.walk-fullscreen #mapViewBtn,.app.walk-fullscreen #mapJourneyBar,.app.walk-fullscreen .intro-replay{display:none!important}.app.walk-fullscreen #walkDashboard{margin:3px 0}.app.walk-fullscreen #transitGuide>header{position:sticky;top:0;background:#162b43;z-index:2;padding:4px}.app.walk-fullscreen #transitGuide.tg-contrast>header{background:#000}#walkDashboard button:focus-visible,#walkDashboard a:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+
+/* V87 — passenger-first UI. Independent font so embedded/standalone previews
+   cannot inherit the parchment serif. Main confirmation stays visible. */
+.transit-guide {
+  --tg-bg:#ffffff; --tg-ink:#152824; --tg-muted:#536760; --tg-line:#dce7e2;
+  --tg-accent:#08765c; --tg-soft:#edf7f2; --tg-surface:#f4f7f5;
+  display:flex;flex-direction:column;gap:0;width:min(420px,calc(100% - 24px));
+  background:var(--tg-bg);color:var(--tg-ink);border:1px solid var(--tg-line);
+  border-radius:20px;padding:0;overflow:hidden;box-shadow:0 12px 36px #142e2524;
+  font:400 14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  text-align:left;box-sizing:border-box;color-scheme:light;
+}
+.transit-guide *, .transit-guide *::before,.transit-guide *::after{box-sizing:border-box}
+.transit-guide:focus-within{outline:none}
+.transit-guide>header{flex:none;position:relative;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 16px 14px;background:var(--tg-bg);color:var(--tg-muted);font:650 12px/1.2 system-ui,sans-serif;text-transform:none;letter-spacing:.01em;border-bottom:3px solid var(--tg-line);}
+.transit-guide>header::after{content:"";position:absolute;bottom:-3px;left:0;width:var(--tg-progress,0%);height:3px;border-radius:2px;background:var(--tg-accent)}
+.transit-guide .tg-body{padding:16px;overflow:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto;scrollbar-width:thin;scrollbar-color:#b4c7bd transparent}
+.transit-guide strong{font-size:16px;line-height:1.35;font-weight:700;margin:0 0 6px;letter-spacing:-.015em}
+.transit-guide #tgTitle{font-size:21px;line-height:1.28;font-weight:750;margin:0 0 6px;letter-spacing:-.035em;color:var(--tg-ink)}
+.transit-guide p{margin:4px 0;line-height:1.45}
+.transit-guide #tgDetail,.transit-guide small{color:var(--tg-muted);font-size:12px;line-height:1.5}
+.transit-guide #tgTime{background:transparent;color:var(--tg-muted);padding:0;margin:10px 0;font-size:12px}
+.transit-guide #tgTime:empty{display:none}
+.transit-guide #tgPlatform:not([hidden]){display:block;background:var(--tg-soft);border:1px solid #c2e3d4;border-left:4px solid var(--tg-accent);color:var(--tg-ink);border-radius:12px;margin:12px 0 10px;padding:12px 14px;font-size:14px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
+.transit-guide #tgPlatformLabel{color:var(--tg-accent);font-size:13px;font-weight:700;vertical-align:middle}
+.transit-guide #tgPlatformValue{font-size:36px;font-weight:800;line-height:1.1;letter-spacing:-.055em;vertical-align:middle;color:var(--tg-ink);display:inline-block;margin-left:4px}
+.transit-guide #tgPlatformValue:empty{display:none}
+.transit-guide #tgPlatformNote{display:block;color:var(--tg-muted);font-size:12px;font-weight:450;margin-top:5px}
+.transit-guide #tgPlatform[data-known=false]{background:var(--tg-surface);border-color:var(--tg-line);border-left-color:#82998d}
+.transit-guide #tgPlatformCheck,.transit-guide #tgBoardConfirm{border:0;border-radius:0;background:transparent;padding:0;margin:10px 0}
+.transit-guide #tgPlatformCheck label{display:block;font-size:13px;font-weight:650;color:var(--tg-ink)}
+.transit-guide #tgPlatformCheck input,.transit-guide #tgExtras input,.transit-guide #tgExtras select,.transit-guide select{width:100%;min-height:44px;border:1px solid #b9cdc3;border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;color:var(--tg-ink);background:var(--tg-bg);margin:6px 0;}
+.transit-guide #tgPlatformResult{font-size:12px;color:var(--tg-muted)}
+.transit-guide #tgPlatformResult[data-match=different]{color:#9b2823;font-weight:650}
+.transit-guide #tgPlatformResult[data-match=match]{color:#07684e;font-weight:650}
+.transit-guide #tgBoardConfirm label{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.4;padding:6px 0;margin:0;min-height:44px;cursor:pointer}
+.transit-guide input[type=checkbox]{accent-color:var(--tg-accent);width:19px;height:19px;flex:none;margin:1px 0 0}
+.transit-guide #tgBoardingBrief,.transit-guide #tgStationGuide,.transit-guide #tgExtras,.transit-guide #tgAccess,.transit-guide #tgWalk,.transit-guide #tgWalkHeading,.transit-guide #walkDashboard,.transit-guide .card,.transit-guide .notice,.transit-guide #tgAccessibility{background:var(--tg-surface);border:1px solid var(--tg-line);color:var(--tg-ink);border-radius:12px;padding:12px;margin:10px 0;box-shadow:none}
+.transit-guide #tgBoardingBrief p{font-size:13px;color:var(--tg-muted);margin:4px 0}
+.transit-guide #tgStationTitle{font-size:15px;font-weight:700}
+.transit-guide #tgStationGate{color:#08664d}
+.transit-guide #tgStationSteps{padding-left:19px;margin:8px 0}
+.transit-guide #tgStationSteps li{padding-left:3px;font-size:13px;line-height:1.45;margin:6px 0}
+.transit-guide #tgStationSteps li::marker{color:var(--tg-accent);font-weight:700}
+.transit-guide a,.transit-guide #tgStationSources a,.transit-guide #tgExtras a,.transit-guide #walkDashboard a{color:#08664d;text-decoration:underline;text-underline-offset:2px}
+.transit-guide #tgArrival{background:#fff4dc;color:#513200;border:1px solid #e7bb64;border-left:4px solid #ac6904;box-shadow:none;margin:12px 0;padding:13px;border-radius:12px}
+.transit-guide #tgLast,.transit-guide #tgRisk[data-state=tight],.transit-guide #tgWalkCue{background:#fff4dc;color:#684300;border-radius:8px;padding:8px}
+.transit-guide #tgRisk[data-state=missed],.transit-guide #tgRisk[data-state=last-missed],.transit-guide #tgWrong,.transit-guide #tgMissed,.transit-guide #tgWalkOff{background:#fff0ee;color:#8c2521;border:1px solid #f1c3bd;border-radius:10px;padding:10px}
+.transit-guide #tgRisk:not([data-state=tight]):not([data-state=missed]):not([data-state=last-missed]){background:var(--tg-soft);color:var(--tg-ink)}
+.transit-guide button{font:650 13px/1.3 system-ui,sans-serif;min-height:44px;border:1px solid var(--tg-line);background:var(--tg-surface);color:var(--tg-ink);border-radius:10px;padding:10px 12px;white-space:normal;overflow-wrap:anywhere}
+.transit-guide>header button{min-height:36px;background:transparent;border:1px solid var(--tg-line);color:var(--tg-muted);padding:6px 13px}
+.transit-guide button[aria-pressed=true]{background:var(--tg-soft);color:var(--tg-accent);border-color:#b9dbcd}
+.transit-guide .tg-primary{flex:none;display:flex;gap:8px;margin:0;padding:10px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--tg-line);background:var(--tg-bg);align-items:stretch;}
+.transit-guide .tg-primary:has(#tgNext[hidden]):has(#tgPrev[hidden]){display:none}
+.transit-guide #tgNext{flex:1;min-height:48px;background:var(--tg-accent);color:white;border:1px solid var(--tg-accent);font-size:15px;font-weight:700}
+.transit-guide #tgNext:disabled{background:#e2e9e5;color:#677970;border-color:#e2e9e5;opacity:1}
+.transit-guide #tgArrivalConfirm{background:var(--tg-accent);color:white}
+.transit-guide #tgArrivalDismiss{color:#624411;background:#fffaf0}
+.transit-guide .tg-secondary{gap:7px;margin:10px 0}
+.transit-guide .tg-secondary button{font-size:12px;min-width:80px}
+.transit-guide #tgAccessibility summary,.transit-guide #tgIndoor summary{cursor:pointer;font-weight:650;font-size:13px;min-height:26px}
+.transit-guide button:focus-visible,.transit-guide input:focus-visible,.transit-guide select:focus-visible,.transit-guide summary:focus-visible{outline:3px solid #0b906d;outline-offset:2px}
+.transit-guide #wdDiagram svg{background:#e7efe9}
+.transit-guide #wdArrival{background:#fff4dc;color:#684300;border-color:#ac6904}
+/* retain the user's large-text and high contrast settings */
+.transit-guide.tg-large{font-size:18px;line-height:1.55}
+.transit-guide.tg-large #tgTitle,.transit-guide.tg-large strong{font-size:23px}
+.transit-guide.tg-large :is(p,small,label,summary,li,button,#tgPlatformLabel,#tgPlatformNote){font-size:16px}
+.transit-guide.tg-large #tgPlatformValue{font-size:40px}
+.transit-guide.tg-contrast{--tg-bg:#000;--tg-ink:#fff;--tg-muted:#fff;--tg-line:#fff;--tg-accent:#fff;--tg-soft:#000;--tg-surface:#000;color-scheme:dark}
+.transit-guide.tg-contrast :is(#tgPlatform,#tgArrival,#tgRisk,#tgLast,#tgWrong,#tgMissed,#tgWalkOff,#tgWalkCue,#wdArrival,#tgBoardingBrief,#tgStationGuide,#tgAccess,#tgExtras,#tgWalk,#tgAccessibility,.card,.notice){background:#000!important;color:#fff!important;border-color:#fff!important}
+.transit-guide.tg-contrast :is(a,small,#tgTime,#tgPlatformResult,#tgStationGate,#tgPlatformLabel,#tgPlatformValue,#tgPlatformNote){color:#fff!important}
+.transit-guide.tg-contrast input[type=checkbox]{accent-color:#fff}
+.transit-guide.tg-contrast #tgNext:disabled{background:#222!important;color:#aaa!important;border-color:#aaa!important}
+.transit-guide.tg-contrast button:focus-visible,.transit-guide.tg-contrast input:focus-visible{outline-color:#ffd166}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+  .app .transit-guide:not([data-phase=walk]),.transit-guide:not([data-phase=walk]){position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-height:calc(100dvh - 24px);z-index:90;border-radius:18px}
+  .transit-guide .tg-body{padding:14px}
+  .transit-guide #tgTitle{font-size:20px}
+  .transit-guide>header,.transit-guide .tg-primary{padding-left:14px;padding-right:14px}
+  .app.walk-fullscreen .transit-guide{max-height:58%;position:absolute;z-index:15}
+  .app.walk-fullscreen #transitGuide>header{position:relative;background:var(--tg-bg);padding:10px 14px}
+  .app:not(.walk-fullscreen) .transit-guide[data-phase=walk]:not([hidden]){max-height:calc(100% - 16px)}
+}
+/* V89 passenger-first hierarchy */
+.transit-guide .tg-header-actions{display:flex;gap:4px;align-items:center;flex-shrink:0}
+.transit-guide .tg-header-actions button{min-height:36px;padding:5px 8px;font-size:12px;letter-spacing:0;text-transform:none}
+.transit-guide #tgProgress{font-size:11px;letter-spacing:.1px}
+.transit-guide #tgGpsQuick{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--tg-line);padding:6px 0 10px;margin:4px 0 8px}
+.transit-guide #tgGpsQuick small{flex:1;min-width:0;font-size:11px;line-height:1.35}
+.transit-guide #tgGPS{min-height:36px;font-size:11px;padding:6px 8px;max-width:140px}
+.transit-guide #tgBoardingBrief{background:transparent;border:0;border-radius:0;padding:2px 0 4px;margin:6px 0}
+.transit-guide #tgBoardingLine{font-size:17px;font-weight:750;line-height:1.35}
+.transit-guide #tgBoardingDirection{font-weight:600;color:var(--tg-ink)}
+.transit-guide #tgBoardingNext:empty,.transit-guide #tgBoardingLevel:empty,.transit-guide .tg-secondary:empty{display:none}
+.transit-guide #tgStationDetails{padding:10px 0;margin:9px 0;border-top:1px solid var(--tg-line);border-bottom:1px solid var(--tg-line)}
+.transit-guide #tgStationDetails>summary{cursor:pointer;font-size:13px;font-weight:650;min-height:32px;line-height:32px}
+.transit-guide #tgTime{font-size:11px;margin:4px 0 10px}
+.transit-guide #tgStopProgress{border:0;background:transparent;padding:6px 2px}
+.transit-guide .tg-remaining{font-size:21px;margin:3px 0 12px;letter-spacing:-.4px}
+.transit-guide .tg-rail-timeline{list-style:none;margin:0 0 10px 9px;padding:0 0 0 17px;border-left:3px solid var(--tg-accent)}
+.transit-guide .tg-rail-timeline li{position:relative;min-height:38px;padding:0 0 12px 6px;margin:0;font-size:14px;line-height:1.35;font-weight:600;color:var(--tg-ink)}
+.transit-guide .tg-rail-timeline li:last-child{padding-bottom:0;min-height:32px}
+.transit-guide .tg-rail-timeline li:before{content:'';position:absolute;left:-24px;top:3px;width:10px;height:10px;border:2px solid var(--tg-accent);background:var(--tg-bg);border-radius:50%;box-sizing:border-box}
+.transit-guide .tg-rail-timeline li[data-state=observed]:before{background:var(--tg-accent);outline:2px solid var(--tg-accent);outline-offset:2px}
+.transit-guide .tg-rail-timeline li[data-state=passed]{color:var(--tg-muted);font-weight:400}
+.transit-guide .tg-rail-timeline li[data-state=destination]{font-weight:800}
+.transit-guide .tg-rail-timeline small:empty{display:none}
+.transit-guide.tg-minimized .tg-body,.transit-guide.tg-minimized .tg-primary{display:none!important}
+.transit-guide.tg-minimized{max-height:none!important}
+.transit-guide #tgArrival strong{font-size:19px;line-height:1.25}
+.transit-guide #tgArrivalNext{border-top:1px solid currentColor;padding-top:8px;font-weight:600}
+.transit-guide.tg-large #tgGPS,.transit-guide.tg-large .tg-header-actions button{font-size:14px;min-height:44px}
+@media(max-width:390px){.transit-guide .tg-header-actions button{padding-inline:6px}.transit-guide #tgProgress{font-size:10px}}
+.transit-guide>header .em-trigger{font-size:11px!important;min-height:36px!important;padding:5px 8px!important;background:transparent!important;border:1px solid #ddc5c5!important;color:#9f2534!important;border-radius:9px!important}
+.transit-guide.tg-contrast>header .em-trigger{color:#fff!important;border-color:#fff!important}
+.transit-guide[data-phase=board] #tgTitle{font-size:24px;letter-spacing:-.6px}
+.transit-guide[data-phase=board] #tgBoardingLine{display:block}
+.transit-guide[data-phase=board] #tgBoardingDirection{display:block}
+/* V90: keep the boarding direction and platform in the initial landscape viewport. */
+@media (orientation:landscape) and (max-height:500px){
+ .transit-guide:not(.tg-large)[data-phase=board] .tg-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;align-items:start;gap:4px 12px;padding:10px 14px}
+ .transit-guide:not(.tg-large)[data-phase=board] .tg-body>*{grid-column:1/-1;min-width:0}
+ .transit-guide:not(.tg-large)[data-phase=board] #tgTitle{font-size:20px;margin:0}
+ .transit-guide:not(.tg-large)[data-phase=board] #tgDetail{margin:0}
+ .transit-guide:not(.tg-large)[data-phase=board] #tgBoardingBrief{grid-column:1;margin:0;padding:0}
+ .transit-guide:not(.tg-large)[data-phase=board] #tgBoardingLine{font-size:15px;line-height:1.25;margin:0 0 3px}
+ .transit-guide:not(.tg-large)[data-phase=board] #tgBoardingBrief p{font-size:12px;line-height:1.3;margin:2px 0}
+ .transit-guide:not(.tg-large)[data-phase=board] #tgPlatform:not([hidden]){grid-column:2;margin:0;padding:8px 10px}
+ .transit-guide:not(.tg-large)[data-phase=board] #tgPlatformValue{font-size:30px}
+ .transit-guide:not(.tg-large)[data-phase=board] #tgPlatformNote{font-size:11px;margin-top:3px}
+}
+
+.transit-guide #tgPlatform[data-conflict=true]:not([hidden]){background:#fff4de;border-color:#d5a44d;border-left-color:#a65b0c}.transit-guide #tgPlatform[data-conflict=true] #tgPlatformNote{color:#754009;font-weight:650}
+
+/* RC101 compact walking controls and explicit endpoint confirmation */
+.tg-walk-controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-top:8px}.tg-walk-controls span{font-size:12px;text-align:center;font-variant-numeric:tabular-nums}.tg-walk-controls button{min-height:40px}#tgWalkArrival:not([hidden]){padding:12px;border:1px solid #15803d;border-radius:12px;background:#f0fdf4;color:#14532d;margin:8px 0}#tgWalkArrival button{min-height:40px;margin:3px 4px 0 0}#tgWalkArrivalConfirm{background:#166534;color:#fff;border-color:#166534}.tg-minimized #tgWalkArrival{display:none}

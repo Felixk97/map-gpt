@@ -1,0 +1,24 @@
+name: Real map acceptance (manual)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  real-data-and-renderer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y osmium-tool
+      - run: python3 -m pip install playwright && python3 -m playwright install --with-deps chromium
+      - run: python3 scripts/test-full-acceptance.py --setup --report acceptance-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: map-acceptance-report
+          path: acceptance-report.json

@@ -1,0 +1,32 @@
+# Marauder's Map V83 — route recovery and native timetable integration
+
+Based on the three V82 source ZIPs. No repository writes or deployments performed. All original source file paths preserved. This is a source release, not a compiled or certified vehicle-navigation product.
+
+## Changes
+
+- Offline driving: new saved-route `drivingOptions` schema preserves explicit motorway and toll opt-in across save, backup, restoration, local replan and area planner handoff. Existing V82 motorway routes marked recoveryBlocked remain blocked; recreate and save from V83's area planner. Online route exclusions, obstacles and incompatible wheelchair restrictions remain conservative. Offline recovery remains a limited mapped path preview requiring safe user review; after accepting it, GPS restarts if previously active.
+- Offline continuity: selected route ID and timestamp saved locally for up to 24 hours. Opening the offline viewer restores the selected route without silently starting GPS. Explicit close/deletion clears the checkpoint. Auto-preservation on connection loss also writes this durable reference when opted in. No GPS history is stored in the checkpoint. Separate online/offline pages still require confirmation and browser GPS re-acquisition; an already saved route is not a live reroute.
+- Native online public transport: new `/.netlify/functions/native-transit` adapter uses the existing server's published GTFS timetable planner (Rapid KL rail, bus, feeder and KTMB as available; existing regional support retained). Android has an explicit online planning option with user-entered HTTPS deployed site address and selected Rapid KL station endpoints. Choose a published rail, bus or mixed option; review and save it locally using atomic file replacement. Retains directions, boarding/alighting platforms if published, station sequence, coordinates, published times and frequency estimate indicators. No auto replacement on failure. Offline topology planner remains available. Selected coordinates are sent to the chosen server only when the user requests online planning. Walking connections are estimates, not real pedestrian directions; this is station-to-station, not arbitrary address or complete native walking navigation. Server can return partial/stale feed notices. No actual live positions, fares, dynamic platforms or service guarantees.
+- Native ride advisory: two accurate observations of a previously confirmed earlier planned station trigger a possible reverse-movement warning, without advancing the journey. Repeated same warning suppressed until forward progress; not vehicle identification or a guarantee, especially underground. Existing platform checks and alighting alerts retained.
+- Native GPS/sensors: sensor samples use lower UI-rate registration; a motion estimate is seeded only with a fresh matched fix, and stale/inaccurate GPS no longer resets the fix timeout. Estimates remain bounded to 18 seconds/150 m, not full tunnel positioning; no turns or arrival from estimated movement. Android saved driving route writes and reads now use AtomicFile; route deletion removes atomic backup as well. No battery measurement yet.
+- Routing API: reject malformed, oversized, non-object or malformed-flag requests before paid provider calls. Existing optional shared Redis attempt limiter retained; not a provider billing guarantee. No new mandatory service.
+- Deployment: cache revision V83; web GitHub Actions regression workflow added; existing Android debug, Android Auto preview and iOS simulator workflows preserved. Vehicle preview implementations are unchanged. Android framework and SDK builds have not been run.
+
+## Verification
+
+- 67/67 Node test files passed, including new fixture tests for policy-preserving motorway recovery, checkpoint expiry/deletion, native timetable adapter success/failure with mocked server, and invalid request rejection.
+- 6/6 pure Java test classes passed, including native reverse direction advisory.
+- 3/3 simulated Chromium phone browser scripts passed (V80, V81, V83). Simulated storage/GPS; not a real offline reload or device.
+- 92 JavaScript source and inline syntax checks passed; 21 Java sources parsed with JDK compiler frontend (syntax only); Swift frontend parse passed (not SDK type checking).
+- Archive integrity and file preservation verified at packaging.
+
+## Deploy / verify
+
+1. Upload only the web ZIP contents to your Netlify/GitHub website project. Do not deploy the combined ZIP or native project roots as a website. Test the published website and prepare offline cache again after upgrading.
+2. For Android, extract the separate Android ZIP to its own repository/project. Android Studio with SDK 35, JDK 17 and Gradle 8.9 or the included manual `Android debug build` workflow is required to build and lint. Download APK only after that succeeds. Android SDK and Gradle were not available in this environment; no APK was compiled. Vehicle previews are not production navigation.
+3. In the Android companion choose Public transport journey > Plan published bus / rail timetable online, enter the deployed HTTPS V83 website root (no path or API key), and choose station endpoints. Verify online and offline use, permission prompts, GPS recovery, scheduled direction/platform notices, and background arrival notification on a real device before relying on them. The online API is not verified against live feeds/deployment in this environment.
+4. iOS/CarPlay: separate unchanged preview project, requires Xcode/macOS, signing and Apple's applicable entitlement; not live navigation.
+
+## Remaining work and constraints
+
+Full automatic cross-page/background switching without GPS restart, automatic road-safe route acceptance, nationwide downloaded motorway/complex junction/toll-plaza routing, verified road-level detection, continuous tunnel sensor fusion, arbitrary-address native door-to-door public transport and pedestrian routing, and production Android Auto/CarPlay remain incomplete. Physical phone and vehicle testing, compiled APK, iOS build, deployed Netlify and live API verification, battery profiling and comprehensive security/performance audit remain outstanding. Reliable operator feeds are required for live departures/platform changes, lift status, complete platforms, fares, carriages/exits, parking and signal timing; AMap integration still requires authorization. Do not treat incomplete estimates as authoritative navigation.

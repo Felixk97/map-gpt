@@ -1,0 +1,10 @@
+# 1.0 RC33 — Offline routing and performance development checkpoint
+
+Amap integration is deferred. Existing providers, the native RC31 map repair, RC32 icons and existing saved maps remain unchanged. This is not a production release or a request for an immediate device installation.
+
+- Regional route preview now selects all saved sections intersecting a bounded endpoint rectangle for packages larger than 64 sections. It tries margins from 5 km down to 0.5 km and refuses oversized or uncovered requests instead of truncating the graph. The existing 64-section and road-point budgets remain; the UI reports scoped results and warns wider detours may be excluded. The route is still a reference preview, not certified live guidance.
+- GPS ambiguity checks compare candidate projections with the final closest segment rather than an intermediate winner. Ambiguous fixes remain uncertain.
+- Offline vector viewer avoids rebuilding coverage on every pan and repeated GeoJSON uploads when the visible section set is unchanged; cache hits refresh LRU ordering. Failed sections remain retryable. Actual MapLibre runtime performance is not measured here.
+- Consolidated test script stages public resources before the local server test, allowing clean-extraction QA. Cache v122 and cumulative installer support RC18–RC33; no new data migration.
+
+Validation: 183 Node regression tests passed, including synthetic 108-section selection, uncovered endpoints, excessive corridors, GPS ambiguity and vector redraw checks. Source bootstrap, local server, installer fixture, extraction and public preflight passed. Six distinct browser fixtures passed (native startup, native frame, POI, offline shell, GPS, regional route). The longer consolidated browser run timed out at the rehearsal fixture; remaining browser fixtures were not rerun to completion. The new RC33 cumulative installer has not been independently exercised on a MacBook. No actual Lumut dataset, real GPS, live routing, voice, or production deployment was tested in this run. No changes to GitHub or Netlify.

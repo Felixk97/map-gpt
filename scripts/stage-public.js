@@ -1,0 +1,6 @@
+'use strict';
+// Only browser resources belong in the deployed web root. Keep server code, CI and tests out.
+const fs=require('node:fs');const path=require('node:path');
+const pages=['index.html','amap-preview.html','emergency.html','offline-area.html','offline-vector.html','offline-nav.html','offline-rail.html','offline-search.html','offline.html','stations.html','app.webmanifest','offline-worker.js'];
+function stage(root){const target=path.join(root,'dist');const temp=path.join(root,'.dist-stage');fs.rmSync(temp,{recursive:true,force:true});fs.mkdirSync(temp);try{for(const f of pages){const src=path.join(root,f);if(!fs.lstatSync(src).isFile())throw Error('Public entry must be a regular file: '+f);fs.copyFileSync(src,path.join(temp,f));}for(const d of ['assets','data'])fs.cpSync(path.join(root,d),path.join(temp,d),{recursive:true,filter(src){const name=path.basename(src);return !name.startsWith('.')&&!fs.lstatSync(src).isSymbolicLink();}});fs.rmSync(target,{recursive:true,force:true});fs.renameSync(temp,target);}catch(e){fs.rmSync(temp,{recursive:true,force:true});throw e;}return target;}
+if(require.main===module)console.log('Public deployment staged:',stage(path.resolve(__dirname,'..')));module.exports={stage,pages};

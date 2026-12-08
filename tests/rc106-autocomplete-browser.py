@@ -1,0 +1,18 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from browser_config import browser_options
+root=Path(__file__).resolve().parents[1]
+s=(root/'index.html').read_text();block=s[s.index('const selectedPlaces='):s.index('async function geocode(q,which)')];block=block[:block.index("attachAutocomplete('from');attachAutocomplete('to');")]+"attachAutocomplete('from');attachAutocomplete('to');document.addEventListener('click',e=>{if(!e.target.closest('.autocomplete-wrap'))closeAllAutocomplete();});"
+with sync_playwright() as pw:
+ b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox']);p=b.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ p.set_content('''<style>.suggestions{display:none}.suggestions.show{display:block}</style><div class="autocomplete-wrap"><input id="from"><div id="fromSuggestions" class="suggestions"></div></div><div class="autocomplete-wrap"><input id="to"><div id="toSuggestions" class="suggestions"></div></div><button id="outside">Outside</button><button id="rc79Directions"></button><script>const $=id=>document.getElementById(id);let locationEpoch=0,activeMode='explore',mapReady=false;const map={getCenter:()=>({lng:101.7,lat:3.1})};function status(){}function clearMarkers(){};window.SmartTools={coordinates:()=>null,search:(items,q)=>items.filter(x=>x.name.toLowerCase().includes(q.toLowerCase()))};window.Nawira={load:async name=>name==='transit-stops'?{stops:[]}:{parking:[{name:'Local Cafe',coord:[101.7,3.1]}]}};window.calls=[];window.fetch=async(url,options)=>{let q=new URL(url).searchParams.get('q');calls.push({q,signal:options.signal});await new Promise(r=>setTimeout(r,750));return {ok:true,json:async()=>({features:[{geometry:{coordinates:[101.8,3.2]},properties:{name:'Online '+q,country:'Malaysia'}},{geometry:{coordinates:[101.8,3.2]},properties:{name:'Online '+q,country:'Malaysia'}},{geometry:{coordinates:[999,3]},properties:{name:'Invalid'}}]})};};</script>''')
+ p.add_script_tag(path=str(root/'assets/explore-batch.js'));p.add_script_tag(content=block)
+ p.fill('#to','Cafe');p.wait_for_selector('#toSuggestions [role=option]');assert p.locator('#toSuggestions [role=option]').first.inner_text().startswith('Local Cafe');assert 'searching online' in p.locator('#toSuggestions').inner_text()
+ p.wait_for_function("document.querySelectorAll('#toSuggestions [role=option]').length===2");assert 'Invalid' not in p.locator('#toSuggestions').inner_text()
+ p.press('#to','ArrowDown');p.press('#to','ArrowDown');assert p.locator('#to').get_attribute('aria-activedescendant')=='toSuggestion1';p.press('#to','Enter');assert p.input_value('#to').startswith('Local Cafe');assert p.locator('#to').get_attribute('aria-expanded')=='false'
+ p.fill('#to','Cafe');p.wait_for_selector('#toSuggestions [role=option]');p.press('#to','Escape');p.wait_for_timeout(850);assert not p.locator('#toSuggestions').is_visible();assert p.evaluate('calls.at(-1).signal.aborted')
+ p.fill('#to','Cafe');p.wait_for_selector('#toSuggestions [role=option]');p.click('#outside');p.wait_for_timeout(850);assert not p.locator('#toSuggestions').is_visible()
+ p.fill('#to','Old');p.wait_for_timeout(400);p.fill('#to','New');p.wait_for_function("document.querySelector('#toSuggestions').textContent.includes('Online New')");assert 'Online Old' not in p.locator('#toSuggestions').inner_text()
+ p.fill('#to','Cafe');p.wait_for_selector('#toSuggestions [role=option]');p.focus('#from');p.wait_for_timeout(850);assert not p.locator('#toSuggestions').is_visible()
+ assert not errors,errors;b.close()
+print('RC106 browser simulation: progressive results, deduplication, invalid coordinates, keyboard selection, Escape, outside click, stale requests, field switch passed')

@@ -1,0 +1,12 @@
+# Marauder’s Map Malaysia — 1.0 RC110
+
+- Multi-stop driving recovery retains the final destination, toll-avoidance preference and ordered unconfirmed stops, starting with the current loaded leg's destination. Confirmed previous stops are excluded. Restoration is explicit, uses a fresh origin and recalculates every remaining leg. If the final leg is loaded, no intermediate stop remains. The draft is tab-local, valid for one hour, and stored on orderly page exit while GPS driving guidance is active.
+- Public transport guidance checkpoints the selected final destination on orderly page exit, including bundled rail fallback. Restore selects public transport and resets departure to now; the user must verify their location/station and request a fresh timetable. No stale route, timetable, GPS origin, or boarding state is restored. No automatic GPS restart. Abrupt browser termination can prevent capture.
+- Transit rejects invalid, duplicate/out-of-order or expired GPS readings; invalid fixes reset proximity samples and stale GPS arrival confirmation is blocked. Hidden-page periodic transit rendering is paused without stopping GPS reminders. Existing explicit stop and arrival confirmation remain.
+- Battery saver starts driving with normal screen lock rather than automatically requesting wake lock; users can still explicitly keep the screen on. Background map camera animations are suppressed; battery mode also skips hidden marker/road-view updates. GPS accuracy and active guidance remain unchanged. Actual battery savings not measured.
+- Mobile driving actions use a compact grid with 44px touch targets; secondary provider traffic display options are collapsed. Existing safety and navigation actions remain.
+- Offline shell v199, 71 resources. Existing downloaded map formats, 3D buildings, terrain, Amap, GitHub and Netlify unchanged.
+
+Verification: 418/418 Node tests; 297/297 JS syntax checks (source and main inline scripts, excluding vendor/dist); five focused Chromium simulations (multi-stop and rail restore, previous driving recovery, transit GPS expiry/capture, walking arrival, battery and controls). Older V31 maneuver assertion fails on both RC109 and RC110. Older V40 saved-places test times out on both versions. Real MapLibre rendering, storage across actual reload, GPS field behaviour and battery measurements require device testing.
+
+Install when ready: `bash Install-RC110.command --no-source-setup --no-vector --start`.

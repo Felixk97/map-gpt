@@ -1,0 +1,6 @@
+# RC122 — Offline storage and rendering efficiency
+
+- Explicit **Clean unused elevation** action in the standalone enhanced offline viewer, accessible from Offline maps → Elevation storage. Requires the local vector engine. Only recognised DEM caches with no geographic overlap with any stored map manifest are candidates. Preserves partial-map manifests and overlapping/shared caches; unknown cache names are untouched. Confirms before deletion and rechecks the candidate set. Unreadable catalogues stop cleanup. Close other map tabs first: this is not an atomic cross-tab transaction. No automatic deletion, no changes to roads/building data.
+- Memoises the current converted geometry and building report until the loaded feature array or approximate-height setting changes. Reduces repeated conversion; actual frame rate and memory consumption have not been measured.
+- RC120 compact controls unchanged. RC121 bounded section reads retained. Cache generation v211.
+- 452/452 Node tests, 297 JavaScript syntax checks, five focused Chromium simulations (mock renderer, storage and providers), fresh installation and upgrade from RC121, 66/66 bundled data files preserved. Real WebGL, CacheStorage, physical GPS and battery performance still require device testing.

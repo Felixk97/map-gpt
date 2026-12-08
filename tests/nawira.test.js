@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),N=require('../assets/nawira'),db=require('../data/nawira/tolls.json');
+const route=(p,status='toll')=>({geometry:{coordinates:p},tollStatus:status});
+let plaza=db.fixed.find(x=>x.id==='sprint-damansara-a');assert(plaza);let [x,y]=plaza.coord;
+let t=N.tolls(route([[x-.001,y],[x+.001,y]]),{fixed:[plaza],closed:[],booths:[]});assert.equal(t.sum,2);assert.equal(t.known.length,1);assert.match(N.tollText(t),/RM 2.00/);
+let h={...plaza,direction:'westbound'};assert.equal(N.tolls(route([[x-.001,y],[x+.001,y]]),{fixed:[h],closed:[],booths:[]}).sum,0);
+assert.equal(N.tolls(route([[x+.001,y],[x-.001,y]]),{fixed:[h],closed:[],booths:[]}).sum,2);
+assert.equal(N.tolls(route([[x-.001,y],[x+.001,y]],'avoid'),{fixed:[],closed:[],booths:[]}).noToll,true);
+let u=N.tolls(route([[x-.001,y],[x+.001,y]],'unknown'),{fixed:[],closed:[],booths:[[x,y]]});assert.equal(u.noToll,false);assert(u.uncertain.length);assert.match(N.tollText(u),/unavailable/);
+let f=db.closed[0],a=f.ac,b=f.bc;let d=N.tolls(route([[a[0]-.001,a[1]],a,b,[b[0]+.001,b[1]]]),{fixed:[],closed:[f],booths:[]});assert.equal(d.sum,f.rm);assert.equal(d.known[0].kind,'closed');
+let reverse=N.tolls(route([[b[0]+.001,b[1]],b,a,[a[0]-.001,a[1]]]),{fixed:[],closed:[f],booths:[]});assert.equal(reverse.sum,0);assert(reverse.uncertain.length);
+let hist=N.traffic(route([[101.7,3.1],[101.72,3.15]]),require('../data/nawira/traffic.json'),'2026-11-25T08:00');assert.equal(hist.city,'Klang Valley');assert.equal(hist.factor,1.31);
+assert.equal(N.dayInfo('2026-11-27').kind,'Friday');assert.equal(N.dayInfo('2026-11-28').kind,'Saturday');assert.equal(N.dayInfo('2026-11-29').kind,'Sunday or public holiday');assert.equal(N.nearby([{coord:[101.7,3.1],name:'A'},{coord:[103,5],name:'B'}],[101.7,3.1]).length,1);assert.equal(N.cameras([[x-.001,y],[x+.001,y]],[{coord:[x,y],direction:'90',limit:'80'},{coord:[x,y],direction:'270',limit:'80'}]).length,1);
+console.log('Nawira toll direction / closed pair / missing fare / avoid / traffic / camera tests passed. Synthetic routes; not live journeys.');

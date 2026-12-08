@@ -1,0 +1,16 @@
+# Marauder’s Map 1.0 RC168 — Transit refresh recovery and APK validation
+
+Continued from the actual RC167 distribution. Android source version is 1.0 RC168; the existing web interface and offline shell remain RC135. Netlify configuration, Amap configuration, signing identity, and bundled map data are unchanged. No GitHub push, deployment, or live API request was made.
+
+## Changes
+- Shared warm-process timetable and rail-overlay cache: a complete refresh is retained for one hour; partial data is retried after five minutes on the next request. Failed refreshes are coalesced and retried on demand after a 60-second cooldown. Older cached results are marked stale and retain their original timestamp; data more than 24 hours since download is not served as fallback. The age limit is not a guarantee of timetable validity. A successful partial refresh can replace the previous data; missing feeds are reported, not fabricated.
+- Partial/stale overlay responses use no-store. Fresh overlay responses reuse serialization. Native transit continues using the shared timetable planner; its existing partial and stale fields remain available.
+- GTFS loader bounds unique in-flight/queued URLs to 12, keeps its existing two-worker limit, rejects invalid loader settings, and permits duplicates to join existing work even when the queue is full. These are warm-process limits, not cross-instance guarantees.
+- Android CI now runs for changes to server/test code as well as Android assets. After compilation, it checks debug APK signature, package ID, version, min/target SDK, launcher, debug flag, absence of background location permission, and file list and SHA-256 parity for the staged offline workspace including MapLibre. This is not installation or runtime verification.
+- New synthetic tests for cache expiry, partial refresh, failed refresh backoff, regional separation, queue saturation and APK verification. APK version test updated to RC168.
+
+## Verification
+Run `python3 android/self-test.py --browser` from the package root. Local consolidated suite: 569/569 Node tests passed; Android configuration, APK verifier fixtures, pure Java checks, and three browser simulations passed. Full-origin browser storage check blocked (exit 77). Public staging/preflight and JavaScript syntax checks passed. Actual SDK compilation remains blocked locally: required JDK 17, Gradle 8.9, Android SDK/Build-Tools 35, and MapLibre distribution are not installed. GitHub workflow has not run. No actual APK or release signing is included.
+
+## Next verification
+Commit the source package to the intended repository only when ready. Run Actions > Android compile verification; or use `python3 android/build-release.py --check-compile` on a configured machine, then `python3 android/build-release.py --compile-only`, followed by `python3 android/verify-debug-apk.py`. The debug APK uses a dummy key and must not be used for navigation or release distribution. Keep the original release keystore outside the source; see ANDROID_SETUP_RC166.md for private signing setup. Physical Android/WebView persistence, actual 3D rendering, live Malaysian Amap/GTFS coverage and offline navigation quality still require verification.

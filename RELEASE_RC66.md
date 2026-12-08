@@ -1,0 +1,7 @@
+# Marauder’s Map 1.0 RC66 — Offline map detail and geometry fidelity
+
+- Exact geometry comparison avoids losing distinct mapped features that have identical endpoints and point counts. Repeated identical geometry remains deduplicated. No new map download format or source data changes.
+- Map display uses shaded 3D facades with subtle illustrative facade bands at close zoom (not actual floor/window surveys), improved water/land edges and a rail track symbol at close zoom. These are cartographic styles, not measured rail gauge, building texture or elevation. Unknown heights remain flat; mapped and estimated heights retain separate colours. 3D remains off by default and zooms closer on smaller screens.
+- Road labels now select a visible segment and orient along it, even if the original midpoint lies beyond the viewport. Existing map controls, navigation and saved data retained. Canvas renderer; no new external requests. Real geographic terrain, photorealistic landmarks, building materials and actual MapLibre runtime remain outstanding.
+- 283 Node regression tests passed. Desktop/mobile synthetic map simulation passed (search, 3D, rotation, controls, no network, modal restoration). Public stage and preflight passed. Fresh install checked separately. Physical map coverage, GPS and actual offline browser cache acceptance remain unverified.
+- Install-RC66.command or python3 scripts/install-rc66.py --no-source-setup --no-vector preserves the installed data and origin. Prepare cache v155 while connected. No GitHub or Netlify changes.

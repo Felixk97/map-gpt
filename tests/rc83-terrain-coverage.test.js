@@ -1,0 +1,5 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),V=require('../assets/regional-view');
+const code=fs.readFileSync(require.resolve('../assets/region-pack-ui.js'),'utf8');const fn=code.slice(code.indexOf('async function terrainCoverage'),code.indexOf("if($('regionTerrainUpgrade'))$('regionTerrainUpgrade').onclick"));
+const box=[101.7,3.1,101.701,3.101];const features=[];for(let row=0;row<2;row++)for(let col=0;col<2;col++)features.push({kind:'point',subtype:'terrain_sample',points:[[101.7+col*.001,3.1+row*.001]],elevation:row*10+col*5,elevationSource:'fixture DEM',terrainGrid:{id:'fixture',row,col}});
+async function run(f){const ctx={R:{open:async()=>({box,features:f})},RegionalView:V,store:{},ensureActive:()=>{}};vm.createContext(ctx);vm.runInContext(fn,ctx);return ctx.terrainCoverage({chunks:[{}]},box,{});}
+test('terrain coverage checks actual sampled surface, not just sample presence',async()=>{assert.equal((await run(features)).covered,25);assert.equal((await run(features.slice(1))).covered,0);assert.equal((await run([])).covered,0);});

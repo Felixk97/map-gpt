@@ -1,0 +1,6 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),N=require('../assets/navigation');
+const event=(title,source='Mapbox')=>({title,source,road:'Jalan Kerinchi',lanes:[{valid:false},{valid:true}],exit:''});
+test('structured maneuver translation retains road and compatible lane indexes',()=>{const e=event('turn right');assert.match(N.localizedInstruction(e,'ms').text,/Belok kanan.*Jalan Kerinchi.*Lorong 2 dari kiri/);assert.match(N.localizedInstruction(e,'zh').text,/右转.*Jalan Kerinchi.*第 2 车道/);assert.equal(N.voicePrompt(e,100,'soon',null,'zh').locale,'zh-CN');});
+test('unrecognized provider instructions retain wording and English speech',()=>{const e=event('Keep right at the sign','TomTom');assert.equal(N.localizedTitle(e,'ms').text,e.title);assert.equal(N.voicePrompt(e,100,'soon',null,'ms').locale,'en-GB');assert.equal(N.voicePrompt(event('turn right'),100,'soon',e,'ms').locale,'en-GB');});
+test('roundabout exit is preserved; offline geometry is never translated as verified instructions',()=>{assert.match(N.localizedTitle(event('At roundabout, take exit 3'),'zh').text,/3/);assert.equal(N.localizedTitle(event('Mapped path bends right','Downloaded geometry · not verified'),'ms').lang,'en');});

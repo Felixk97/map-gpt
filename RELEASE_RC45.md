@@ -1,0 +1,7 @@
+# 1.0 RC45 — Combined downloaded maps and route preparation
+
+- Homepage downloaded-map selector offers a read-only combined view when multiple saved packages have matching recorded package dates, detailed sections and additional unique coverage. It excludes groups with conflicting hashes for identical footprints, deduplicates identical footprints and resolves reads through each original package. No new downloads or synthetic saved packages are written. Individual maps remain available and automatic fallback still chooses an individual package. Package dates are not proof of identical source snapshots; custom packages can contain mixed-date sections. Missing coverage and incompatible road topology still prevent connected routes.
+- Repeated planning reuses the road-only compact result for the same loaded section object using weak references. Distinct reloads are validated afresh. Duplicate identical turn rules are eliminated before path search without removing distinct restrictions. The existing 64-section, 1.2-million-point and 30,000-rule limits remain.
+- Reference-only offline planning and stationary replacement restrictions remain. Amap, GitHub and Netlify unchanged.
+
+Validation: 218 Node tests passed; cross-package fixture with actual route worker, shared controls and simulated vector engine; homepage fallback browser fixture; staged public preflight. Actual GPS, WebGL, real map coverage and routing accuracy not field-tested. No performance benchmark performed.

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),G=require('../assets/road-geometry'),L=require('../assets/lanes'),H=require('../assets/history');
+const a=[101.7,3.1],b=[101.705,3.1],c=[101.71,3.1],idx=L.index([a,b,c]);const way=(coords,tags)=>({type:'way',geometry:coords.map(([lon,lat])=>({lon,lat})),tags:{highway:'motorway_link',...tags}});
+assert.equal(G.mappedSigns([way([a,b],{oneway:'yes',destination:'Kuala Lumpur','destination:ref':'E2'})],idx,L).length,1);
+assert.equal(G.mappedSigns([way([b,a],{oneway:'yes',destination:'Opposite direction'})],idx,L).length,0);
+assert.equal(G.mappedSigns([way([b,a],{oneway:'-1',destination:'Correct direction'})],idx,L).length,1);
+assert.equal(G.mappedSigns([way([a,b],{oneway:'no',destination:'Uncertain'})],idx,L).length,0);
+assert.equal(G.mappedSigns([way([[101.7,3.1003],[101.705,3.1003]],{oneway:'yes',destination:'Parallel road'})],idx,L).length,0);
+assert.equal(G.mappedSigns([way([a,b],{oneway:'yes',destination:'Already passed'})],idx,L,400).length,0);
+const when='2026-11-25T08:15',raw=Buffer.alloc(384);raw[H.slot(when)]=50;
+const h=H.score({duration:600,geometry:{coordinates:[a,b,c]}},[['road','Road',10,[a,b],raw.toString('base64')]],when);
+assert(h.segments.length>0);assert(h.coverage>.4&&h.coverage<.6);assert(G.trafficFeatures(h).features.every(x=>x.properties.color==='#e25555'));assert.equal(G.trafficFeatures(null).features.length,0);
+assert.deepEqual(G.trafficFeatures({segments:[1,1.4,2].map(ratio=>({coordinates:[a,b],ratio}))}).features.map(x=>x.properties.color),['#19b88c','#e9a52d','#e25555']);
+console.log('V23: historical segment coverage and colour bands; signed destination direction, parallel roads and passed-sign rejection passed');

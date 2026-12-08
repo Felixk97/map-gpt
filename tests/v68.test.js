@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'), A=require('../assets/offline-area'),fs=require('fs'),path=require('path');
+const center=[101.7,3.1],way=(nodes,points,tags={})=>({type:'way',nodes,tags:{highway:'footway',...tags},geometry:points.map(([lon,lat])=>({lon,lat}))});
+const p=[101.699,3.1],q=[101.7,3.1],r=[101.701,3.1],t=[101.7,3.101];
+const mk=(elements,id=1)=>A.normalize({elements},center,1000,'Test',id);
+const a=mk([way([1,2],[p,q]),way([2,3],[q,r]),way([2,4],[q,t])]);
+assert(A.routeWalk(a,p,r).distance>200);assert.deepEqual(A.routeWalk(a,p,r).points,[p,q,r]);
+assert.throws(()=>A.routeWalk(mk([way([1,2],[p,q]),way([7,3],[q,r])]),p,r),/No connected/);
+assert.throws(()=>A.routeWalk(mk([way([1,2],[p,q],{foot:'no'}),way([2,3],[q,r])]),p,r));
+assert.throws(()=>A.routeWalk(mk([way([1,2,3],[p,q,r]),{type:'node',id:2,lon:q[0],lat:q[1],tags:{barrier:'gate'}}]),p,r));
+let one=mk([way([1,2,3],[p,q,r],{'oneway:foot':'yes'})]);assert(A.routeWalk(one,p,r));assert.throws(()=>A.routeWalk(one,r,p));
+assert.throws(()=>A.routeWalk(mk([way([1,2,3],[p,q,r],{'foot:conditional':'no @ (22:00-06:00)'})]),p,r));
+assert.throws(()=>A.routeWalk(mk([way([1,2,3],[p,q,r],{highway:'residential'})]),p,r));
+assert.equal(A.library(a).length,1);let lib=A.library(a);for(let i=2;i<=5;i++)lib=A.addArea(lib,{...a,id:String(i)});assert.equal(lib.length,5);assert.throws(()=>A.addArea(lib,a));assert.equal(lib.length,5);
+const root=path.join(__dirname,'..'), manifest=JSON.parse(fs.readFileSync(path.join(root,'app.webmanifest')));for(const icon of manifest.icons){let b=fs.readFileSync(path.join(root,icon.src)),size=Number(icon.sizes.split('x')[0]);assert.equal(b.readUInt32BE(16),size);assert.equal(b.readUInt32BE(20),size);}assert(manifest.icons.some(i=>i.purpose==='maskable'));assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('app-icon-180.png'));for(const p of ['offline-worker.js','assets/offline-init.js'])assert(fs.readFileSync(path.join(root,p),'utf8').includes(require('../RELEASE_VERSION.json').offlineCache));console.log('V68 icon sizes, map library migration and connected pedestrian path tests passed');

@@ -1,0 +1,6 @@
+# Marauder's Map 1.0 RC89
+
+- Background recovery validates actual route endpoints as well as reported gaps, rejects malformed geometry, and retains the original calculation GPS timestamp. Cached results expire after 30 seconds, or when GPS moves too far from the mapped route start. Reconnection or disabling background recovery discards the preview; stopping GPS terminates pending worker calculation.
+- Recovery checks mapped road-level ambiguity across the bounded set of loaded local/regional sections. Incomplete regional coverage is rejected rather than silently used. Protected multi-stop routes and transport modes cannot be replaced by incompatible recovery routes.
+- Replacing a driving route atomically reconnects eligible saved walking legs if the selected destination remains within 15 m and the walking start remains within 15 m of the new driving endpoint. Other walking routes remain saved independently. No automatic replacement while moving; confirmation when safely stopped is still required.
+- Verification: 344 Node regression tests, four browser simulations (moving recovery, stationary recovery, reconnect, linked arrival), public preflight, fresh install and RC88 upgrade preserving a local data marker. Two historical cache allowlists updated. Physical driving, real offline-origin reload, real WebGL and remote map data not tested.

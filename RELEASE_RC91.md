@@ -1,0 +1,6 @@
+# Marauder's Map 1.0 RC91
+
+- Selected offline rail journeys now share the active vector renderer rather than forcing a switch to Canvas. The selected rail overlay has separate coloured lines and station markers, clipped to the union of downloaded map sections. Road route display is suppressed while the railway preview is open, not deleted. Clearing the preview restores the original road display. Renderer errors fall back to Canvas with the railway selection retained.
+- Journey station markers in both Canvas and the vector renderer open the station action panel directly, with station directory, rail origin/destination and nearby mapped exits. The station centre is not automatically used as a pedestrian entrance. Selecting a mapped exit still uses the existing connected walking planner, with its RC90 constraints.
+- Distinguish fully matched rail segments from mixed mapped/schematic references; tighten mobile vector controls. No new track or elevation dataset, live timetable, paid API, or deployment changes.
+- Tests use local fixture data, a mock vector engine and simulated GPS/connectivity; actual WebGL, indoor access, physical navigation, Malaysian track and terrain coverage, and real offline origin reload are not verified.

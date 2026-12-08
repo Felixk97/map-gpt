@@ -1,0 +1,29 @@
+# Marauder's Map V84 — offline session continuity and deployment hardening
+
+Base: V83 web, Android and iOS source archives. No repository writes, deployment, provider approval or APK/IPA build. iOS/CarPlay prototype retained unchanged (except release documentation).
+
+## Implemented
+
+- Cycling and motorcycle guidance: when offline, the existing GPS screen can prepare a same-profile path from downloaded maps. Manual request or sustained off-route automatic preview if enabled. Explicit acceptance after stopping safely; a stale or displaced GPS fix, stopped session, unavailable area or incompatible profile leaves the old route intact. Accepting uses the existing GPS watcher. No guessed ETA; no live road access, lane or traffic guarantee. Existing restrictions and profile-specific graph remain conservative. Automatic acceptance and full country coverage are not included.
+- Standalone ordinary walking: manual replan while offline from the active guidance screen if downloaded maps cover both endpoints. Keeps the selected shelter/lighting preference; requires review before replacing route, checks GPS freshness again, and does not restart the watcher. Unknown ETA remains unknown. Wheelchair and personal obstacle restrictions are deliberately blocked for this new shortcut because their exact constraints cannot be guaranteed. Transfer and final-walk transit replans retain previous behavior; existing downloaded-area accessibility planner remains available. No automatic offline walking acceptance.
+- Saved route cue preservation: resnapshotting normalized routes no longer drops valid offset-based instructions. Invalid or out-of-bounds offsets are rejected. Geometry-derived replacement instructions remain labelled as mapped previews.
+- Native online public transport: new "Plan between map coordinates online" option accepts latitude, longitude for origin and destination instead of requiring bundled station selection. Explicit request to the configured HTTPS site, validates ranges and distinct coordinates, uses Malaysia local civil departure time, and reuses published timetable adapter and saved-journey review. No live feeds, address search or actual mapped pedestrian routing in this new native option. Access walks remain labelled estimates; existing offline station planner remains available. Server validates coordinate syntax/ranges and real civil dates before loading timetables.
+- Deployment isolation: Netlify build now stages only browser pages plus assets and data into `dist/`. Developer tests, source root, CI files, scripts and server function files are not in that published static directory. Netlify functions still build from `netlify/functions`. Staging excludes hidden files and symlinks in assets/data. Basic response headers: nosniff, same-origin framing, referrer policy, camera/mic disabled and same-origin geolocation allowed. The CI workflow runs staging checks. This is targeted hardening, not a complete audit or a guarantee that intentionally public data is private.
+- Offline cache revision V84; original historical file paths retained. No new required API keys or services.
+
+## Verification
+
+- 68/68 Node test files passed (including new cue preservation, offline cycling fixture, stale preview checks, coordinate/date validation with mocked timetable handler and public staging isolation).
+- 7/7 pure Java classes compiled and passed their assertion tests (including coordinate order, range and HTTPS endpoint validation).
+- 4/4 simulated Chromium mobile scripts passed: V80 handoff, V81 transit export and offline recovery, V83 restore checkpoint, V84 offline cycling preview/acceptance with the same single GPS watch and no online routing request. Mocked network/storage/GPS; no physical-device or real offline reload verification. The new walking integration was syntax/regression checked, not independently exercised in the browser. Motorcycle uses the shared profile code; not independently exercised in the new browser scenario.
+- 93 JavaScript file/inline syntax checks and 23 Java syntax parses passed. Swift frontend parse passed, not Xcode SDK type checking. Actual public staging command succeeded locally without running the external data-download build steps. The live Netlify build, production headers and API response integration remain unverified.
+
+## Deployment
+
+Use the separate Netlify source ZIP for the web project. If the project has custom Netlify UI settings, ensure build command matches `netlify.toml`, publish directory is `dist`, functions directory is `netlify/functions`. Direct manual static deployment must stage browser files first and cannot substitute for building/deploying server functions. Refresh the offline cache and download maps before trying offline recovery. Do not deploy the combined archive or Android/iOS roots to Netlify.
+
+Android source: use the included Android debug workflow in a separate repo, or SDK 35/JDK 17/Gradle 8.9. No SDK/Gradle or Xcode available here; no APK/IPA compiled or device-tested. Configure the deployed HTTPS V84 website in the native app for online timetable planning. CarPlay and Android Auto are still parked previews, not live navigation.
+
+## Unresolved constraints
+
+Driving same-page automatic offline replacement, nationwide offline road and complex junction/toll routing, actual road-level positioning, continuous validated tunnel navigation, full native mapped pedestrian and arbitrary-address planning, production vehicle navigation, compiled apps and device/vehicle validation remain incomplete. Complete live platforms, train arrivals, lift status, fares, traffic light and parking data require trustworthy operator feeds; AMap authorization is still outstanding. Battery profiling, full security/performance audit and real deployment testing remain open. Do not rely on unverified routing or sensor estimates as authoritative driving guidance.
