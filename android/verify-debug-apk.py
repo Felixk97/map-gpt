@@ -16,7 +16,9 @@ def verify_workspace(apk,workspace):
         actual={n[len(prefix):] for n in names if n.startswith(prefix) and not n.endswith('/')}
         expected={p.relative_to(workspace).as_posix() for p in workspace.rglob('*') if p.is_file()}
         if not set(REQUIRED)<=expected:raise ValueError('Staged offline workspace incomplete')
-        if actual!=expected:raise ValueError('APK workspace differs from staged file list')
+        if actual!=expected:
+            missing=sorted(expected-actual); extra=sorted(actual-expected)
+            raise ValueError(f'APK workspace differs from staged file list: {len(missing)} missing {missing[:20]!r}; {len(extra)} extra {extra[:20]!r}')
         for name in sorted(expected):
             with z.open(prefix+name) as a,(workspace/name).open('rb') as b:
                 if digest(a)!=digest(b):raise ValueError('APK workspace checksum mismatch: '+name)

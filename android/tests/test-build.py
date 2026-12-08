@@ -54,5 +54,18 @@ class BuildChecks(unittest.TestCase):
         self.assertIn('observer.evidence.unfinishedDriving()',main)
         self.assertIn('expireFallback();connectionStatus();watchConnection();',main)
         self.assertIn('getPackageInfo(getPackageName(),0).versionName',main)
+    def test_sdk_checked_initialisation_guards(self):
+        java=root/'app/src/main/java/com/maraudersmap/navigation'
+        callsites=[]
+        for source in sorted(java.glob('*.java')):
+            text=source.read_text()
+            if 'AMapNavi.getInstance(' in text:
+                callsites.append(source.name)
+                self.assertIn('catch(Exception|LinkageError',text)
+            self.assertNotIn('NaviSetting.updateCountryCode(',text)
+        self.assertEqual(callsites,['SdkObserver.java','SimulationActivity.java'])
+        for name in ('MainActivity.java','SimulationActivity.java'):
+            self.assertIn('if(!SdkCountry.selectMalaysia())',(java/name).read_text())
+        self.assertIn('android.webkit.CookieManager.getInstance()', (java/'OfflineWorkspaceActivity.java').read_text())
     def test_build_identity(self):self.assertIn("applicationId 'com.maraudersmap.navigation'",(root/'app/build.gradle').read_text())
 if __name__=='__main__':unittest.main()

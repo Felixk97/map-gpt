@@ -29,7 +29,7 @@ final class SdkObserver {
                 return null;
             });
             engine.addAMapNaviListener(listener);evidence.attached();
-        }catch(RuntimeException|LinkageError ex){detach();}
+        }catch(Exception|LinkageError ex){detach();}
     }
     private void detach(){try{if(engine!=null&&listener!=null)engine.removeAMapNaviListener(listener);}catch(RuntimeException|LinkageError ignored){}finally{engine=null;listener=null;}}
     synchronized void close(){closed=true;evidence.close();detach();}
