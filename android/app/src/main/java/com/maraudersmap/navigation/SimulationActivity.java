@@ -37,7 +37,7 @@ public final class SimulationActivity extends Activity {
             requested=true;
             boolean accepted=engine.calculateDriveRoute(new NaviPoi("KL Sentral",new LatLng(3.1340,101.6863),null),new NaviPoi("KLCC",new LatLng(3.1579,101.7130),null),Collections.emptyList(),PathPlanningStrategy.DRIVING_MULTIPLE_ROUTES_DEFAULT);
             if(!accepted){requested=false;ready=false;start.setEnabled(false);status.setText("Sample route request rejected. Exit and retry.");}
-        }catch(RuntimeException|LinkageError e){status.setText("SDK simulation unavailable. Exit and check SDK access.");cleanup();}
+        }catch(Exception|LinkageError e){status.setText("SDK simulation unavailable. Exit and check SDK access.");cleanup();}
     }
     private boolean online(){ConnectivityManager c=getSystemService(ConnectivityManager.class);NetworkCapabilities n=c==null?null:c.getNetworkCapabilities(c.getActiveNetwork());return n!=null&&n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);}
     private void update(String name){if(closed)return;if(name.equals("onCalculateRouteSuccess")&&requested&&!started){ready=true;start.setEnabled(true);status.setText("SIMULATION ONLY · Sample route ready. Start when stationary.");}else if(name.equals("onEndEmulatorNavi")){ready=false;requested=false;start.setEnabled(false);status.setText("Simulation finished. "+evidence.summary());}else if(!name.equals("onCalculateRouteSuccess")){ready=false;requested=false;start.setEnabled(false);status.setText("Simulation route failed. "+evidence.summary());}}
