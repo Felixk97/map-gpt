@@ -152,7 +152,7 @@ public final class MainActivity extends Activity {
         RouteInput target=pending;pending=null;boolean simulate=pendingSimulation;pendingSimulation=false;launching=true;leftLauncher=false;
         if(simulate){try{startActivity(new Intent(this,SimulationActivity.class).putExtra("approved",true));}catch(RuntimeException e){launching=false;status.setText("Simulation unavailable.");}return;}
         try{
-            NaviSetting.updateCountryCode("MY");
+            if(!SdkCountry.selectMalaysia()){launching=false;showFallback(target,"This SDK does not support explicit Malaysia selection. Native routing is unavailable.");return;}
             NaviSetting.updatePrivacyShow(getApplicationContext(),true,true);
             NaviSetting.updatePrivacyAgree(getApplicationContext(),true);
             Poi end=target==null?null:new Poi("Selected destination",new LatLng(target.lat,target.lon),null);

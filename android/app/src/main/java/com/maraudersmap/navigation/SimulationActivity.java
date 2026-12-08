@@ -25,7 +25,7 @@ public final class SimulationActivity extends Activity {
         setContentView(root);
         if(b!=null||!getIntent().getBooleanExtra("approved",false)||checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED||!online()){status.setText("Simulation unavailable. Return to the launcher and approve a new test.");return;}
         try{
-            NaviSetting.updateCountryCode("MY");NaviSetting.updatePrivacyShow(getApplicationContext(),true,true);NaviSetting.updatePrivacyAgree(getApplicationContext(),true);
+            if(!SdkCountry.selectMalaysia()){status.setText("Simulation unavailable: this SDK does not support explicit Malaysia selection.");return;}NaviSetting.updatePrivacyShow(getApplicationContext(),true,true);NaviSetting.updatePrivacyAgree(getApplicationContext(),true);
             engine=AMapNavi.getInstance(getApplicationContext());
             listener=(AMapNaviListener)Proxy.newProxyInstance(AMapNaviListener.class.getClassLoader(),new Class<?>[]{AMapNaviListener.class},(p,m,a)->{
                 if(m.getDeclaringClass()==Object.class){if(m.getName().equals("equals"))return p==a[0];if(m.getName().equals("hashCode"))return System.identityHashCode(p);return "Simulation observer";}
