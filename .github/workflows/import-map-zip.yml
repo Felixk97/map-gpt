@@ -1,0 +1,75 @@
+name: Import consolidated map ZIP
+on:
+  push:
+    branches: [zip-upload]
+    paths: ['marauders-map-import.zip']
+permissions:
+  contents: read
+concurrency:
+  group: map-zip-import
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Extract and validate
+        run: python3 .github/import-map-zip.py marauders-map-import.zip "$RUNNER_TEMP/map-source"
+      - name: Regression and public staging
+        working-directory: ${{ runner.temp }}/map-source
+        run: |
+          node --test tests/*.test.js
+          node scripts/stage-public.js
+          node scripts/verify-public.js
+  import:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: upload
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: target
+      - name: Import validated source into review branch
+        env:
+          IMPORT_BRANCH: import/map-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 upload/.github/import-map-zip.py upload/marauders-map-import.zip "$RUNNER_TEMP/map-source"
+          cd target
+          git switch -c "$IMPORT_BRANCH"
+          # Keep existing repository metadata and workflows. Stage new workflow
+          # files as inactive copies for separate owner review.
+          git ls-files -z | python3 -c 'import sys, pathlib; keep={".gitignore",".env.example"}; paths=sys.stdin.buffer.read().split(bytes([0])); [pathlib.Path(p.decode()).unlink() for p in paths if p and p.decode() not in keep and not p.decode().startswith(".github/") and pathlib.Path(p.decode()).is_file()]'
+          python3 - "$RUNNER_TEMP/map-source" <<'PY'
+          import pathlib, shutil, sys
+          root=pathlib.Path(sys.argv[1])
+          for f in root.rglob("*"):
+              if not f.is_file(): continue
+              p=f.relative_to(root)
+              if p.parts[0]==".github":
+                  p=pathlib.Path("imported-ci", *p.parts[1:])
+              if p.as_posix() in {".gitignore",".env.example"} and p.exists(): continue
+              p.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copy2(f,p)
+          PY
+          git add -A
+          # Include required source even if older repository ignore rules match.
+          git add -f -- assets data scripts tests android
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Import validated consolidated map source"
+          git push origin "HEAD:refs/heads/$IMPORT_BRANCH"
+          echo "Review before merging: https://github.com/$GITHUB_REPOSITORY/compare/main...$IMPORT_BRANCH?expand=1" >> "$GITHUB_STEP_SUMMARY"
