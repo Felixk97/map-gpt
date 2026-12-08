@@ -73,5 +73,13 @@ class BuildChecks(unittest.TestCase):
         self.assertLess(main.index('!OfflinePolicy.validKey(k)'),main.index('consentOpen=true;AlertDialog dialog='))
         self.assertLess(main.index('!SdkCountry.supportsMalaysia()'),main.index('consentOpen=true;AlertDialog dialog='))
         self.assertLess(main.index('NaviSetting.updatePrivacyAgree'),main.index('!SdkCountry.selectMalaysia()'))
+    def test_map_first_launcher(self):
+        ns='{http://schemas.android.com/apk/res/android}'
+        app=ET.parse(root/'app/src/main/AndroidManifest.xml').getroot().find('application')
+        activities={a.get(ns+'name'):a for a in app.findall('activity')}
+        self.assertEqual(activities['.MapHomeActivity'].get(ns+'exported'),'true')
+        self.assertEqual(activities['.MainActivity'].get(ns+'exported'),'false')
+        self.assertIsNone(activities['.MainActivity'].find('intent-filter'))
+        self.assertEqual(activities['.MapHomeActivity'].find('intent-filter/category').get(ns+'name'),'android.intent.category.LAUNCHER')
     def test_build_identity(self):self.assertIn("applicationId 'com.maraudersmap.navigation'",(root/'app/build.gradle').read_text())
 if __name__=='__main__':unittest.main()

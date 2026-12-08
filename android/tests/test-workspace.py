@@ -36,6 +36,14 @@ class WorkspaceTests(unittest.TestCase):
     def test_rc163_render_and_foreground(self):
         out=ROOT/'android/app/build/generated/testWorkspaceAssets';mod.stage(out,True);d=out/'workspace';view=(d/'assets/regional-view.js').read_text();vector=(d/'assets/regional-vector-panel.js').read_text();src=(ROOT/'android/app/src/main/java/com/maraudersmap/navigation/OfflineWorkspaceActivity.java').read_text()
         self.assertIn('if(!vectorPanel?.isActive())draw()',view);self.assertIn('onStandardView:schedule',view);self.assertIn('if(wasActive&&!closed)onStandardView?.()',vector);self.assertIn('currentHighlight!==lastHighlight',vector);self.assertIn('if(!foreground||port!=routePort',src);self.assertIn('foreground=false;stopWatch()',src);self.assertIn('foreground=true;',src)
+    def test_map_first_home(self):
+        out=ROOT/'android/app/build/generated/testWorkspaceAssets';mod.stage(out,True);d=out/'workspace/home'
+        html=(d/'index.html').read_text()
+        self.assertIn('android-map-home.js',html);self.assertIn('androidGpsFallback',html)
+        self.assertIn('if(stopped||ready)return;stopped=true;stopPoll();',html)
+        self.assertIn('if(false&&window.AndroidHandoff?.eligible',html)
+        self.assertNotIn('service.register(', (d/'assets/offline-init.js').read_text())
+        self.assertIn('Bundled map engine unavailable',(d/'assets/maplibre-loader.js').read_text())
     def test_stage_guard(self):
         with self.assertRaises(ValueError):mod.stage(ROOT/'assets',True)
     def test_manifest_private(self):
@@ -43,5 +51,5 @@ class WorkspaceTests(unittest.TestCase):
     def test_security_wiring(self):
         src=(ROOT/'android/app/src/main/java/com/maraudersmap/navigation/OfflineWorkspaceActivity.java').read_text();self.assertIn('setAllowFileAccess(false)',src);self.assertIn('setAllowContentAccess(false)',src);self.assertIn('setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)',src);self.assertIn('setInstanceFollowRedirects(false)',src);self.assertNotIn('addJavascriptInterface',src);self.assertIn('OfflineWorkspacePolicy.publicData(path)',src);self.assertIn('OfflineWorkspacePolicy.overpass(url)',src);self.assertIn('OfflineWorkspacePolicy.onlineReview(',src);self.assertIn('finishGeo(false)',src)
     def test_build_wiring(self):
-        src=(ROOT/'android/app/build.gradle').read_text();self.assertIn("versionName '1.0 RC169'",src);self.assertIn('stageOfflineWorkspace',src);self.assertIn('sourceSets.main.assets.srcDir(offlineAssets)',src);self.assertIn('dependsOn',src)
+        src=(ROOT/'android/app/build.gradle').read_text();self.assertIn("versionName '1.0 RC170'",src);self.assertIn('stageOfflineWorkspace',src);self.assertIn('sourceSets.main.assets.srcDir(offlineAssets)',src);self.assertIn('dependsOn',src)
 if __name__=='__main__':unittest.main()

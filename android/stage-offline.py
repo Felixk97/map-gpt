@@ -19,6 +19,28 @@ def validate_vector_bundle(vendor,allow_missing_vector=False):
             if not p.is_file() or p.is_symlink() or p.stat().st_size!=info['bytes'] or hashlib.sha256(p.read_bytes()).hexdigest()!=info['sha256']:raise ValueError('MapLibre file failed integrity check')
     elif not allow_missing_vector:raise ValueError('Install MapLibre first: python3 scripts/install-offline-maplibre.py')
     return manifest.exists()
+def stage_home(dest):
+    """Independent Android home; never alter or delete the legacy offline engine."""
+    home=dest/'home';home.mkdir()
+    for directory in ('assets','data'):
+        shutil.copytree(ROOT/directory,home/directory,ignore=lambda p,n:[x for x in n if x.startswith('.') or (pathlib.Path(p)/x).is_symlink()])
+    shutil.copy2(ROOT/'app.webmanifest',home/'app.webmanifest')
+    page=home/'index.html';shutil.copy2(ROOT/'index.html',page)
+    for name in ('android-map-home.js','android-map-home.css'):
+        shutil.copy2(ROOT/'android/workspace'/name,home/'assets'/name)
+    patch(page,'<body>', '<body><p id="androidConnection" role="status" hidden></p>')
+    patch(page,'</head>', '<script>try{sessionStorage.setItem("marauder-intro-seen","1")}catch{}</script><link rel="stylesheet" href="./assets/android-map-home.css"></head>')
+    patch(page,'<button id="mapRetry" type="button" hidden>', '<section id="androidGpsFallback" hidden><p id="androidGpsStatus" role="status">GPS available independently of the map.</p><button id="androidGpsStart" type="button">Use GPS location</button></section><button id="mapRetry" type="button" hidden>')
+    patch(page,'if(stopped)return;stopped=true;stopPoll();', 'if(stopped||ready)return;stopped=true;stopPoll();')
+    patch(page,'if(!window.OfflineMainMap||!window.indexedDB)return;', 'if(true)return;')
+    patch(page,"const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Save offline';", "const b=document.createElement('button');b.type='button';b.className='btn';b.hidden=true;b.textContent='Save offline';")
+    patch(page,'if(window.AndroidHandoff?.eligible({android:', 'if(false&&window.AndroidHandoff?.eligible({android:')
+    patch(page,'</body>','<script src="./assets/android-map-home.js"></script></body>')
+    # The home is bundled; do not install a website service worker or force tile caching.
+    (home/'assets/offline-init.js').write_text("window.verifyCurrentOfflineShell=async()=>false;window.prepareOfflineJourney=async()=>{throw Error('Manual offline maps are paused.');};")
+    patch(home/'assets/maplibre-loader.js',"return attempt(base,false);","throw Error('Bundled map engine unavailable.');")
+    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC170').replace('1.0.0-rc.135','1.0.0-rc.170'))
+
 def stage(out,allow_missing_vector=False):
     out=out.resolve(); allowed=(ROOT/'android/app/build').resolve()
     if out==allowed or not out.is_relative_to(allowed):raise ValueError('Output must be inside android/app/build')
@@ -346,6 +368,7 @@ $('apkTerrainNext').onclick=()=>reviewOptional('terrain');$('regionAmapNext').on
     p=dest/'assets/regional-shell.css';p.write_text(p.read_text()+"\n.apk-route-diagnostics{margin-block:6px}.apk-route-diagnostics summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}.apk-route-diagnostics summary::before{content:'›'}.apk-route-diagnostics[open] summary::before{content:'⌄'}\n")
     # Disable CDN script fallback in packaged pages; MapLibre must be bundled for 3D.
     p=dest/'assets/maplibre-loader.js';patch(p,"return attempt(base,false);", "throw Error('Bundled MapLibre engine unavailable. Use standard offline map.');")
-    print('Staged APK offline pages:',len(PAGES),'vector installed:',vector_installed)
+    stage_home(dest)
+    print('Staged APK offline pages and Android map home:',len(PAGES),'vector installed:',vector_installed)
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--out',type=pathlib.Path,default=ROOT/'android/app/build/generated/offlineAssets');p.add_argument('--allow-missing-vector',action='store_true');a=p.parse_args();stage(a.out,a.allow_missing_vector)

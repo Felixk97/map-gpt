@@ -3,7 +3,7 @@
 import argparse, hashlib, os, pathlib, re, subprocess, zipfile
 ROOT=pathlib.Path(__file__).resolve().parent
 PACKAGE='com.maraudersmap.navigation'
-REQUIRED=('offline-area.html','offline-nav.html','assets/android-offline-workspace.js','assets/vendor/maplibre/maplibre-gl.mjs','assets/vendor/maplibre/maplibre-gl-worker.mjs','assets/vendor/maplibre/maplibre-gl.css','assets/vendor/maplibre/manifest.json')
+REQUIRED=('offline-area.html','offline-nav.html','assets/android-offline-workspace.js','assets/vendor/maplibre/maplibre-gl.mjs','assets/vendor/maplibre/maplibre-gl-worker.mjs','assets/vendor/maplibre/maplibre-gl.css','assets/vendor/maplibre/manifest.json','home/index.html','home/assets/android-map-home.js','home/assets/android-map-home.css','home/assets/vendor/maplibre/maplibre-gl.mjs')
 def digest(stream):
     h=hashlib.sha256()
     for chunk in iter(lambda:stream.read(1024*1024),b''):h.update(chunk)
@@ -29,7 +29,7 @@ def verify_badging(text,version_code,version_name):
     fields=dict(re.findall(r"(\w+)='([^']*)'",package))
     if any(fields.get(k)!=v for k,v in {'name':PACKAGE,'versionCode':str(version_code),'versionName':version_name}.items()):raise ValueError('APK package/version mismatch')
     if "sdkVersion:'26'" not in text.splitlines() or "targetSdkVersion:'35'" not in text.splitlines():raise ValueError('APK SDK version mismatch')
-    if not any(l.startswith('launchable-activity: name=\''+PACKAGE+'.MainActivity\'') for l in text.splitlines()):raise ValueError('Expected launcher missing')
+    if not any(l.startswith('launchable-activity: name=\''+PACKAGE+'.MapHomeActivity\'') for l in text.splitlines()):raise ValueError('Expected launcher missing')
     if not any(l.startswith('application-debuggable') for l in text.splitlines()):raise ValueError('Expected debug build')
     if any('android.permission.ACCESS_BACKGROUND_LOCATION' in l for l in text.splitlines() if l.startswith('uses-permission')):raise ValueError('Unexpected background location permission')
 def main():
