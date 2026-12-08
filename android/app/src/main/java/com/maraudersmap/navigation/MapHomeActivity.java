@@ -77,7 +77,7 @@ public final class MapHomeActivity extends Activity {
     }
     private boolean hasLocation(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
     private void finishGeo(boolean allow){if(geo!=null){GeolocationPermissions.Callback cb=geo;String origin=geoOrigin;geo=null;geoOrigin=null;cb.invoke(origin,allow,false);}}
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] result){super.onRequestPermissionsResult(r,p,result);if(r==LOCATION)finishGeo(foreground&&hasLocation());}
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] result){super.onRequestPermissionsResult(r,p,result);if(r==LOCATION)finishGeo(!isFinishing()&&hasLocation());}
     private void reportConnection(){if(web!=null&&MapHomePolicy.homePage(web.getUrl()))web.evaluateJavascript("if(window.AndroidMapHome)AndroidMapHome.connection("+OfflineHubActivity.online(this)+");",null);}
     private void watch(){ConnectivityManager cm=getSystemService(ConnectivityManager.class);if(cm==null||network!=null)return;network=new ConnectivityManager.NetworkCallback(){
         @Override public void onCapabilitiesChanged(Network n,NetworkCapabilities c){runOnUiThread(()->{if(network==this)reportConnection();});}

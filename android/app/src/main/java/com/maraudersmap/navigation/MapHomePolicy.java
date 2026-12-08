@@ -5,6 +5,7 @@ final class MapHomePolicy {
     static final String HOST="jalantuju.netlify.app", HOME="https://"+HOST+"/";
     private MapHomePolicy(){}
     static String localFile(String value){
+        if(value==null)return null;
         try {
             URI u=URI.create(value);String p=u.getRawPath();
             if(!"https".equals(u.getScheme())||!HOST.equals(u.getHost())||u.getPort()!=-1||u.getRawUserInfo()!=null||p==null)return null;

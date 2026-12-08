@@ -40,7 +40,7 @@ class WorkspaceTests(unittest.TestCase):
         out=ROOT/'android/app/build/generated/testWorkspaceAssets';mod.stage(out,True);d=out/'workspace/home'
         html=(d/'index.html').read_text()
         self.assertIn('android-map-home.js',html);self.assertIn('androidGpsFallback',html)
-        self.assertIn('if(stopped||ready)return;stopped=true;stopPoll();',html)
+        self.assertIn("if(navigator.onLine===false&&!ready)fail('Internet connection lost');",html)
         self.assertIn('if(false&&window.AndroidHandoff?.eligible',html)
         self.assertNotIn('service.register(', (d/'assets/offline-init.js').read_text())
         self.assertIn('Bundled map engine unavailable',(d/'assets/maplibre-loader.js').read_text())

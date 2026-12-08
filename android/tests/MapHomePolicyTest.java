@@ -3,7 +3,7 @@ public final class MapHomePolicyTest {
  static void check(boolean v){if(!v)throw new AssertionError();}
  public static void main(String[] args){
  String h=MapHomePolicy.HOME;
- check(MapHomePolicy.homePage(h));check(MapHomePolicy.homePage(h+"index.html?basemap=basic"));
+ check(!MapHomePolicy.homePage(null));check(MapHomePolicy.homePage(h));check(MapHomePolicy.homePage(h+"index.html?basemap=basic"));
  check("assets/maplibre-loader.js".equals(MapHomePolicy.localFile(h+"assets/maplibre-loader.js?v=1")));
  check(MapHomePolicy.localFile(h+".netlify/functions/routing")==null);
  check(MapHomePolicy.localFile(h+"assets/../private")==null);

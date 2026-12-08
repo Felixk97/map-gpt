@@ -39,7 +39,9 @@ function mount(w){
  $('androidGpsStart')?.addEventListener('click',()=>{asked=true;start();report();});
  w.addEventListener('marauder-map-ready',update);w.addEventListener('marauder-map-failed',update);w.addEventListener('online',update);w.addEventListener('offline',update);
  d.addEventListener('visibilitychange',()=>{if(d.hidden)stop();else update();});
- const observer=new MutationObserver(()=>{for(const e of d.querySelectorAll('button'))if(/^Save offline$|^Open.*(?:Android|native).*navigation$/i.test(e.textContent.trim()))e.style.setProperty('display','none','important');});observer.observe(d.body,{childList:true,subtree:true});update();}
+ d.addEventListener('click',e=>{if(online()||!e.target.closest?.('#routeBtn,#railRouteBtn'))return;e.preventDefault();e.stopImmediatePropagation();const b=$('androidConnection');if(b)b.textContent='No internet · existing route retained; reconnect to calculate a new route';},true);
+ const hideRouteTools=()=>{for(const e of d.querySelectorAll('#routeResults button,#railRouteResults button'))if(/^Save offline$|^Open.*(?:Android|native).*navigation$/i.test(e.textContent.trim()))e.style.setProperty('display','none','important');};
+ const observer=new MutationObserver(hideRouteTools);for(const id of ['routeResults','railRouteResults'])if($(id))observer.observe($(id),{childList:true,subtree:true});hideRouteTools();update();}
  if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',init,{once:true});else init();
  return {connection,pause(){paused=true;stop();},resume(){paused=false;update();}};
 }
