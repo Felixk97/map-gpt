@@ -137,8 +137,9 @@ public final class MainActivity extends Activity {
         try {
             Bundle m=getPackageManager().getApplicationInfo(getPackageName(),PackageManager.GET_META_DATA).metaData;
             String k=m==null?null:m.getString("com.amap.api.v2.apikey");
-            if(k==null||!k.matches("[A-Za-z0-9]{32}")){if(simulation)status.setText("Android API key is missing.");else showFallback(target,"Android API key is missing.");return;}
+            if(!OfflinePolicy.validKey(k)){if(simulation)status.setText("A real Android API key is required. Debug builds support local maps only.");else showFallback(target,"A real Android API key is required. Debug builds support local maps only.");return;}
         }catch(Exception e){if(simulation)status.setText("Cannot read SDK configuration.");else showFallback(target,"Cannot read SDK configuration.");return;}
+        if(!SdkCountry.supportsMalaysia()){if(simulation)status.setText("Simulation unavailable: SDK Malaysia selection is unsupported.");else showFallback(target,"This SDK cannot select Malaysia. Use the saved-map planner.");return;}
         consentOpen=true;AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Use Amap online navigation?")
             .setMessage("The Amap Navigation SDK may process precise location, route details, network and device information for routing and guidance. Read both Amap privacy links on the home screen before agreeing. Requests can consume API allowance. Start only while safely stopped.")
             .setNeutralButton("Read information",(d,w)->open(PRIVACY))
@@ -152,9 +153,9 @@ public final class MainActivity extends Activity {
         RouteInput target=pending;pending=null;boolean simulate=pendingSimulation;pendingSimulation=false;launching=true;leftLauncher=false;
         if(simulate){try{startActivity(new Intent(this,SimulationActivity.class).putExtra("approved",true));}catch(RuntimeException e){launching=false;status.setText("Simulation unavailable.");}return;}
         try{
-            if(!SdkCountry.selectMalaysia()){launching=false;showFallback(target,"This SDK does not support explicit Malaysia selection. Native routing is unavailable.");return;}
             NaviSetting.updatePrivacyShow(getApplicationContext(),true,true);
             NaviSetting.updatePrivacyAgree(getApplicationContext(),true);
+            if(!SdkCountry.selectMalaysia()){launching=false;showFallback(target,"This SDK does not support explicit Malaysia selection. Native routing is unavailable.");return;}
             Poi end=target==null?null:new Poi("Selected destination",new LatLng(target.lat,target.lon),null);
             AmapNaviParams p=new AmapNaviParams(null,null,end,AmapNaviType.DRIVER,AmapPageType.ROUTE);
             p.setUseInnerVoice(voice.isChecked());p.setShowCrossImage(junctions.isChecked());p.setTrafficEnabled(traffic.isChecked());p.setShowExitNaviDialog(true);

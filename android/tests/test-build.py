@@ -67,5 +67,11 @@ class BuildChecks(unittest.TestCase):
         for name in ('MainActivity.java','SimulationActivity.java'):
             self.assertIn('if(!SdkCountry.selectMalaysia())',(java/name).read_text())
         self.assertIn('android.webkit.CookieManager.getInstance()', (java/'OfflineWorkspaceActivity.java').read_text())
+    def test_sdk_preflight_before_consent(self):
+        java=root/'app/src/main/java/com/maraudersmap/navigation'
+        main=(java/'MainActivity.java').read_text()
+        self.assertLess(main.index('!OfflinePolicy.validKey(k)'),main.index('consentOpen=true;AlertDialog dialog='))
+        self.assertLess(main.index('!SdkCountry.supportsMalaysia()'),main.index('consentOpen=true;AlertDialog dialog='))
+        self.assertLess(main.index('NaviSetting.updatePrivacyAgree'),main.index('!SdkCountry.selectMalaysia()'))
     def test_build_identity(self):self.assertIn("applicationId 'com.maraudersmap.navigation'",(root/'app/build.gradle').read_text())
 if __name__=='__main__':unittest.main()

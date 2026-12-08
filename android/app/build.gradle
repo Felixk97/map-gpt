@@ -12,8 +12,8 @@ android {
         applicationId 'com.maraudersmap.navigation'
         minSdk 26
         targetSdk 35
-        versionCode 168
-        versionName '1.0 RC168'
+        versionCode 169
+        versionName '1.0 RC169'
         manifestPlaceholders = [amapKey: key]
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
@@ -34,7 +34,7 @@ android {
 dependencies { implementation "com.amap.api:navi-3dmap:${providers.gradleProperty('amapSdkVersion').getOrElse('10.0.800_3dmap10.0.800')}" }
 tasks.configureEach { task ->
     if (task.name == 'preReleaseBuild') task.doFirst {
-        if (!(key ==~ /[A-Za-z0-9]{32}/) || !signingReady) throw new GradleException('Use build-release.py to provide the Android key and release signing credentials privately.')
+        if (!(key ==~ /[A-Za-z0-9]{32}/) || key == '0' * 32 || !signingReady) throw new GradleException('Use build-release.py to provide the Android key and release signing credentials privately.')
     }
 }
 

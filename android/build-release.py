@@ -89,7 +89,7 @@ def main():
     if not (ROOT.parent/'assets/vendor/maplibre/manifest.json').is_file():sys.exit('Install the pinned offline engine first: python3 scripts/install-offline-maplibre.py (from package root).')
     if not sys.stdin.isatty():sys.exit('Run interactively in Terminal to enter credentials privately.')
     key=getpass.getpass('Amap Android SDK key (not the Web Service key): ').strip()
-    if not re.fullmatch(r'[A-Za-z0-9]{32}',key):sys.exit('Invalid key format.')
+    if not re.fullmatch(r'[A-Za-z0-9]{32}',key) or key=='0'*32:sys.exit('A real Android SDK key is required for release.')
     store=getpass.getpass('Release keystore password: ')
     keypass=getpass.getpass('Release key password (Enter if same): ') or store
     if not store:sys.exit('Keystore password required.')

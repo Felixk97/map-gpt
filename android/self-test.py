@@ -3,7 +3,7 @@
 import argparse, pathlib, shutil, subprocess, sys, tempfile
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 ANDROID=ROOT/'android'; TESTS=ANDROID/'tests'
-PURE=('Handoff','NativeRouteComparison','NativeRouteSearch','NavEvidence','OfflinePolicy','OfflineWorkspacePolicy','RecoveryReview','RouteComparisonJobs','RouteInput')
+PURE=('Handoff','NativeRouteComparison','NativeRouteSearch','NavEvidence','OfflinePolicy','OfflineWorkspacePolicy','RecoveryReview','RouteComparisonJobs','RouteInput','SdkCountryMethod')
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--browser',action='store_true',help='Include Chromium simulations and full-origin storage test');a=p.parse_args()
     results=[]

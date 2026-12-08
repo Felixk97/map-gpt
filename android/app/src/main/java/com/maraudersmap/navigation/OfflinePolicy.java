@@ -14,5 +14,5 @@ final class OfflinePolicy {
     static boolean canOpenAmap(boolean hasKey, boolean consent, boolean downloading, boolean validatedInternet) {
         return hasKey && consent && (!downloading || validatedInternet);
     }
-    static boolean validKey(String key){return key!=null && key.matches("[A-Za-z0-9]{32}");}
+    static boolean validKey(String key){return key!=null && key.matches("[A-Za-z0-9]{32}") && !key.equals("0".repeat(32));}
 }

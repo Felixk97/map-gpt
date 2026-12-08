@@ -15,8 +15,8 @@ class ApkVerifier(unittest.TestCase):
             write(corrupt=True);self.assertRaisesRegex(ValueError,'checksum',v['verify_workspace'],apk,workspace)
             write(extra=True);self.assertRaisesRegex(ValueError,'file list',v['verify_workspace'],apk,workspace)
     def test_badging(self):
-        good="package: name='com.maraudersmap.navigation' versionCode='168' versionName='1.0 RC168'\nsdkVersion:'26'\ntargetSdkVersion:'35'\nlaunchable-activity: name='com.maraudersmap.navigation.MainActivity'\napplication-debuggable"
-        v['verify_badging'](good,168,'1.0 RC168')
-        for bad in (good.replace('168','167'),good.replace('35','34'),good.replace('MainActivity','Other'),good.replace('application-debuggable',''),good+"\nuses-permission: name='android.permission.ACCESS_BACKGROUND_LOCATION'"):
-            self.assertRaises(ValueError,v['verify_badging'],bad,168,'1.0 RC168')
+        good="package: name='com.maraudersmap.navigation' versionCode='169' versionName='1.0 RC169'\nsdkVersion:'26'\ntargetSdkVersion:'35'\nlaunchable-activity: name='com.maraudersmap.navigation.MainActivity'\napplication-debuggable"
+        v['verify_badging'](good,169,'1.0 RC169')
+        for bad in (good.replace('169','168'),good.replace('35','34'),good.replace('MainActivity','Other'),good.replace('application-debuggable',''),good+"\nuses-permission: name='android.permission.ACCESS_BACKGROUND_LOCATION'"):
+            self.assertRaises(ValueError,v['verify_badging'],bad,169,'1.0 RC169')
 if __name__=='__main__':unittest.main()
