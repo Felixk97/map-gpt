@@ -50,7 +50,7 @@ with sync_playwright() as pw:
  ctx,page,errors,nav,calls=setup()
  page.wait_for_function("mapReady===true",timeout=18000)
  # RC172: measure actual rendered geometry at phone size, not merely CSS strings.
- layout=page.evaluate("""()=>{const rect=id=>document.getElementById(id).getBoundingClientRect();const app=document.querySelector('.app').getBoundingClientRect();const m=document.querySelector('.map-wrap').getBoundingClientRect();const s=document.querySelector('.sidebar').getBoundingClientRect();const buttons=['zoomIn','zoomOut','toggle3d','onlineTerrain','mapReliefFeedback'].map(rect);return {map:m.height/app.height,sheet:s.height/app.height,buttonY:buttons.map(r=>r.top),buttonRight:buttons.map(r=>r.right),weather:rect('weatherPill').top,top:m.top};}""")
+ layout=page.evaluate("""()=>{const rect=id=>document.getElementById(id).getBoundingClientRect();const app=document.querySelector('.app').getBoundingClientRect();const m=document.querySelector('.map-wrap').getBoundingClientRect();const s=document.querySelector('.sidebar').getBoundingClientRect();const buttons=['locate','zoomIn','zoomOut','toggle3d','onlineTerrain','mapReliefFeedback'].map(rect);return {map:m.height/app.height,sheet:s.height/app.height,buttonY:buttons.map(r=>r.top),buttonRight:buttons.map(r=>r.right),weather:rect('weatherPill').top,top:m.top};}""")
  assert .66<=layout['map']<=.74 and .26<=layout['sheet']<=.34,layout
  assert max(layout['buttonY'])-min(layout['buttonY'])<=2 and max(layout['buttonRight'])<=390,layout
  assert layout['weather']>=layout['top']+4,layout
@@ -58,6 +58,20 @@ with sync_playwright() as pw:
  page.wait_for_function("document.querySelector('.app').classList.contains('details-expanded')")
  assert page.locator('.sidebar').bounding_box()['height']>844*.60
  page.locator('#sheetSize').evaluate('(el)=>el.click()')
+ # Simulate the usable viewport shrinking when the native keyboard opens.
+ page.locator('#to').focus()
+ page.set_viewport_size({'width':390,'height':410})
+ page.wait_for_function("document.querySelector('.app').classList.contains('android-search-focus')")
+ page.wait_for_function("(()=>{const r=$('to').getBoundingClientRect();return r.top>=0&&r.bottom<=410&&r.height>0})()")
+ page.locator('#to').evaluate('(el)=>el.blur()')
+ page.set_viewport_size({'width':390,'height':844})
+ page.wait_for_function("!document.querySelector('.app').classList.contains('android-search-focus')")
+ # Real route result presentation automatically opens the sheet and scrolls to the cards.
+ page.evaluate("""()=>{setMode('drive');$('routeResults').innerHTML='<div style="height:700px">Fixture alternatives</div>';showResults($('routeResults'));}""")
+ page.wait_for_function("document.querySelector('.app').classList.contains('details-expanded')")
+ page.wait_for_function("(()=>{const r=$('routeResults').getBoundingClientRect(),p=document.querySelector('.sidebar').getBoundingClientRect();return r.top>=p.top&&r.top<p.bottom})()")
+ page.locator('#sheetSize').evaluate('(el)=>el.click()')
+ page.evaluate("setMode('explore')")
  assert page.locator('#offlineMainMap').is_hidden()
  assert page.locator('#settingsOffline').is_hidden()
  assert page.locator('button[aria-label="Saved routes"]').is_hidden()

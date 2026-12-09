@@ -15,6 +15,8 @@ final class MapHomePolicy {
             return p.substring(1);
         }catch(IllegalArgumentException e){return null;}
     }
+    static boolean locationOrigin(String value){return ("https://"+HOST).equals(value)||HOME.equals(value);}
+    static boolean locationRequest(String value){return (HOME+"__android_location_permission").equals(value);}
     static boolean homePage(String value){return "index.html".equals(localFile(value));}
     static boolean manualOffline(String value){
         try{URI u=URI.create(value);return HOST.equals(u.getHost())&&u.getPath()!=null&&(u.getPath().matches("/offline(?:-[a-z]+)?\\.html")||"/amap-preview.html".equals(u.getPath()));}catch(RuntimeException e){return false;}

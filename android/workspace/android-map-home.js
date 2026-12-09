@@ -10,7 +10,8 @@ function transition(previous,next,{ready=false,active=false,route=false,failed=f
  return {changed:true,reload:previous===false&&next&&failed&&!ready&&!active&&!route};
 }
 function mount(w){
- let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=false,confirmed=false,permissionDenied=false;
+ let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=false,confirmed=false,permissionDenied=false,permissionPending=false,keyboardVisible=false;
+ const native=/MaraudersMapAndroid\/172\b/.test(w.navigator.userAgent||'');
  const d=w.document,$=id=>d.getElementById(id),active=()=>!!w.SmartHooks?.active?.();
  const route=()=>{try{return typeof offlineHandoffSource!=='undefined'&&!!offlineHandoffSource?.button?.isConnected}catch{return false}};
  const ready=()=>{try{return typeof mapReady!=='undefined'&&mapReady}catch{return false}};
@@ -67,14 +68,66 @@ function mount(w){
  hide($('settingsOffline')?.nextElementSibling);hide($('openDownloadedHere')?.closest('section'));
  for(const e of d.querySelectorAll('[data-settings-jump="settingsOffline"], a[href*="offline-"], a[href*="offline.html"], .availability-note, button[aria-label="Saved routes"]'))hide(e);
  }
- function init(){hideTools();$('settingsOpen')?.addEventListener('click',refreshStatus,true);$('androidMapCheck')?.addEventListener('toggle',refreshStatus);$('locate')?.addEventListener('click',e=>{asked=true;permissionDenied=false;if(!online()){e.preventDefault();e.stopImmediatePropagation();recenter=true;start();}},true);
- $('androidGpsStart')?.addEventListener('click',()=>{asked=true;permissionDenied=false;recenter=true;start();report();});
+ function locationPermissionResult(ok,message=''){
+  if(!permissionPending)return;
+  permissionPending=false;
+  $('locate').disabled=false;$('androidGpsStart').disabled=false;
+  if(!ok){permissionDenied=true;const info=$('status');if(info)info.textContent=message||permissionNotice;const gps=$('androidGpsStatus');if(gps)gps.textContent=message||permissionNotice;return;}
+  permissionDenied=false;
+  if(!online()){recenter=true;start();report();}
+  else if(!active()&&ready())locate();
+ }
+ function requestNativeLocation(e){
+  e.preventDefault();e.stopImmediatePropagation();if(permissionPending||active())return;
+  asked=true;permissionDenied=false;permissionPending=true;
+  $('locate').disabled=true;$('androidGpsStart').disabled=true;
+  const info=$('status');if(info)info.textContent='Checking Android location permission…';
+  // A fixed same-origin main-frame navigation intercepted by the native Activity.
+  // No JavaScript interface, arbitrary URLs or coordinates cross this boundary.
+  w.location.assign('/__android_location_permission');
+ }
+ const app=()=>d.querySelector('.app'),pane=()=>d.querySelector('.sidebar');
+ const phone=()=>w.matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait)').matches;
+ const searchField=el=>!!el&&['from','to'].includes(el.id);
+ function keepSearchVisible(){
+  const a=app(),field=d.activeElement;
+  if(!a||!searchField(field)||active()||!a.classList.contains('android-search-focus'))return;
+  const height=w.visualViewport?.height||w.innerHeight;
+  if(Number.isFinite(height)&&height>0)a.style.setProperty('--android-visible-height',Math.floor(height)+'px');
+  const p=pane(),r=field.getBoundingClientRect(),box=p.getBoundingClientRect();
+  if(r.top<box.top+8)p.scrollTop+=r.top-box.top-8;
+  else if(r.bottom>box.bottom-8)p.scrollTop+=r.bottom-box.bottom+8;
+ }
+ function finishSearch(){
+  const a=app();if(!a)return;a.classList.remove('android-search-focus');a.style.removeProperty('--android-visible-height');
+ }
+ function keyboard(visible){
+  const was=keyboardVisible;keyboardVisible=visible===true;
+  if(was&&!keyboardVisible&&searchField(d.activeElement)){d.activeElement.blur();finishSearch();}
+  else if(keyboardVisible&&searchField(d.activeElement))w.requestAnimationFrame(keepSearchVisible);
+ }
+ function showRouteResults(out){
+  if(!phone()||!out||!['routeResults','railRouteResults'].includes(out.id)||active())return false;
+  const a=app(),p=pane();if(searchField(d.activeElement))d.activeElement.blur();finishSearch();
+  a.classList.remove('map-expanded');a.style.removeProperty('--rc79-sheet');a.classList.add('details-expanded');
+  const b=$('sheetSize');b.setAttribute('aria-pressed','true');b.setAttribute('aria-label','Show more map');b.querySelector('span').textContent='Show more map';
+  $('mapViewBtn').textContent='Expand map';$('mapViewBtn').setAttribute('aria-expanded','false');
+  w.requestAnimationFrame(()=>{if(!out.isConnected||active()||!a.classList.contains('details-expanded')||!out.getClientRects().length)return;syncAndroidMapResize();const grip=$('sheetSize').getBoundingClientRect().height;p.scrollTop=Math.max(0,out.getBoundingClientRect().top-p.getBoundingClientRect().top+p.scrollTop-grip-8);if(mapReady&&lastFit)fitLines(...lastFit);});
+  return true;
+ }
+ function init(){hideTools();$('settingsOpen')?.addEventListener('click',refreshStatus,true);$('androidMapCheck')?.addEventListener('toggle',refreshStatus);
+ $('locate')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;if(!online()){e.preventDefault();e.stopImmediatePropagation();recenter=true;start();}},true);
+ $('androidGpsStart')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;recenter=true;start();report();});
+ d.addEventListener('focusin',e=>{if(!searchField(e.target)||active()||(!phone()&&!native))return;const a=app();a.classList.add('android-search-focus');w.requestAnimationFrame(keepSearchVisible);});
+ d.addEventListener('focusout',()=>w.requestAnimationFrame(()=>{if(!searchField(d.activeElement))finishSearch();}));
+ w.visualViewport?.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
+ w.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
  w.addEventListener('marauder-map-ready',update);w.addEventListener('marauder-map-failed',update);w.addEventListener('online',update);w.addEventListener('offline',update);
  d.addEventListener('visibilitychange',()=>{if(d.hidden)stop();else update();});
  d.addEventListener('click',e=>{if(online()||!e.target.closest?.('#routeBtn,#railRouteBtn'))return;e.preventDefault();e.stopImmediatePropagation();const b=$('androidConnection');if(b)b.textContent='No internet · existing route retained; reconnect to calculate a new route';},true);
  const hideRouteTools=()=>{for(const e of d.querySelectorAll('#routeResults button,#railRouteResults button'))if(/^Save offline$|^Save journey for offline reference$|^Save to offline journey library$|^Open.*(?:Android|native).*navigation$/i.test(e.textContent.trim()))e.style.setProperty('display','none','important');};
  const observer=new MutationObserver(hideRouteTools);for(const id of ['routeResults','railRouteResults'])if($(id))observer.observe($(id),{childList:true,subtree:true});hideRouteTools();update();}
  if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',init,{once:true});else init();
- return {connection,releaseLocateGPS(){if(watch!==null){stop();report();}},pause(){paused=true;stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;w.dispatchEvent(new Event('marauder-android-resume'));update();}};
+ return {connection,keyboard,locationPermissionResult,showRouteResults,releaseLocateGPS(){if(watch!==null){stop();report();}},pause(){paused=true;stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;w.dispatchEvent(new Event('marauder-android-resume'));update();}};
 }
 return {fix,transition,mount};});

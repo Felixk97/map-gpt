@@ -25,14 +25,29 @@
   .app:not(.nav-active) .weather-wrap{top:8px!important;left:8px!important;width:min(325px,calc(100% - 16px))!important;z-index:26;}
   .app:not(.nav-active) .map-controls{
     top:48px!important;right:8px!important;display:grid!important;
-    grid-template-columns:repeat(5,40px)!important;gap:5px!important;align-items:start!important;justify-items:center!important;
+    left:auto!important;width:289px!important;max-width:calc(100% - 16px)!important;
+    grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:5px!important;align-items:start!important;justify-items:center!important;
   }
   .app .map-controls .map-relief-tools{display:contents!important;}
   .app .map-controls .map-relief-feedback{grid-column:auto!important;}
-  .app .map-controls #zoomIn,.app .map-controls #zoomOut,.app .map-controls .map-relief-tools>button,.app .map-controls .map-relief-feedback summary{
-    width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+  .app .map-controls #locate,.app .map-controls #zoomIn,.app .map-controls #zoomOut,.app .map-controls .map-relief-tools>button,.app .map-controls .map-relief-feedback summary{
+    box-sizing:border-box;width:44px!important;height:44px!important;min-width:0!important;max-width:100%!important;min-height:44px!important;padding:0!important;display:grid;place-items:center;
   }
   .app .map-controls .map-relief-message{right:0!important;top:calc(100% + 5px);bottom:auto!important;max-width:calc(100vw - 20px);width:180px;}
   .app:not(.nav-active) .map-view-btn{bottom:40px!important;}
   .app:not(.nav-active) .maplibregl-ctrl-attrib.maplibregl-compact{max-width:calc(100vw - 24px);}
 }
+
+.app .map-controls #locate{box-sizing:border-box;width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:10px;background:#fff;color:#263b54;box-shadow:0 2px 12px #15223a22}
+.app .map-controls #locate:disabled{opacity:.65}
+.app.android-search-focus:not(.nav-active){
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr) minmax(0,5fr)!important;
+  height:var(--android-visible-height,100dvh)!important;
+}
+.app.android-search-focus:not(.nav-active) .map-wrap{grid-column:1;grid-row:1;min-height:0;height:auto}
+.app.android-search-focus:not(.nav-active) .sidebar{grid-column:1;grid-row:2;visibility:visible!important;display:block;min-height:0;overflow-y:auto;scroll-padding:8px}
+.app.android-search-focus:not(.nav-active) .sidebar>.brand,.app.android-search-focus:not(.nav-active) .sheet-handle{display:none!important}
+.app.android-search-focus:not(.nav-active) .content{overflow:visible;max-height:none}
+.app.android-search-focus:not(.nav-active) .search{padding:8px}
+.app.android-search-focus:not(.nav-active) .map-controls,.app.android-search-focus:not(.nav-active) .weather-wrap,.app.android-search-focus:not(.nav-active) .map-view-btn,.app.android-search-focus:not(.nav-active) #mapRescueOpen{visibility:hidden}

@@ -54,6 +54,11 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn('setContentView(root);root.requestApplyInsets()',native)
         self.assertIn('Math.max(bars.bottom,ime.bottom)',native)
         self.assertNotIn('web.setOnApplyWindowInsetsListener',native)
+        self.assertIn('MapHomePolicy.locationRequest(url)',native)
+        self.assertIn('requestLocationPermission()',native)
+        self.assertIn('locationPermissionResult(',native)
+        self.assertIn('GeolocationPermissions.getInstance().clear',native)
+        self.assertIn('reportKeyboard()',native)
     def test_map_first_home(self):
         out=ROOT/'android/app/build/generated/testWorkspaceAssets';mod.stage(out,True);d=out/'workspace/home'
         html=(d/'index.html').read_text()

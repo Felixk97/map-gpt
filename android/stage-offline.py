@@ -156,6 +156,19 @@ def stage_home(dest):
     patch(home/'assets/mobility-guide-ui.js','opts.marker?.(m.displayCoord);','marker=m.displayCoord;opts.marker?.(marker);')
     patch(home/'assets/mobility-guide-ui.js','current={stop:halt,active:()=>active,connectionLost()','current={stop:halt,active:()=>active,suspendAndroidGPS,subscribeAndroidGPS,connectionLost()')
     patch(home/'assets/mobility-guide-ui.js',"window.addEventListener('pagehide',stop);","window.addEventListener('marauder-android-pause',()=>{androidForeground=false;current?.suspendAndroidGPS();});window.addEventListener('marauder-android-resume',()=>{androidForeground=true;current?.subscribeAndroidGPS();});document.addEventListener('visibilitychange',()=>{if(document.hidden)current?.suspendAndroidGPS();else current?.subscribeAndroidGPS();});window.addEventListener('pagehide',stop);")
+    # Reuse the original Locate handler and identifier in the map toolbar.
+    html=page.read_text()
+    import re
+    locate=re.findall(r'<button class="btn" id="locate"[^>]*>.*?</button>',html,re.S)
+    if len(locate)!=1:raise ValueError('Expected one original Locate button')
+    html=html.replace(locate[0],'')
+    anchor='<div class="map-controls">'
+    if html.count(anchor)!=1:raise ValueError('Expected one map toolbar')
+    html=html.replace(anchor,anchor+locate[0])
+    page.write_text(html)
+    patch(page,'function showResults(out){','function showResults(out){if(window.AndroidMapHome?.showRouteResults(out))return;')
+    patch(page,"out.innerHTML='<div class=\"empty\">Comparing driving routes…</div>';","out.innerHTML='<div class=\"empty\">Comparing driving routes…</div>';showResults(out);")
+    patch(page,"</p></div>\x60;status(e.message)}}","</p></div>\x60;status(e.message);showResults(out)}}")
     page.write_text(page.read_text().replace('1.0 RC135','1.0 RC172').replace('1.0.0-rc.135','1.0.0-rc.172'))
 
 def stage(out,allow_missing_vector=False):
