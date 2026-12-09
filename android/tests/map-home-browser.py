@@ -122,6 +122,14 @@ with sync_playwright() as pw:
  page.evaluate("gpsOneShots[0][0]({timestamp:Date.now(),coords:{longitude:101.71,latitude:3.1,accuracy:9}})")
  page.wait_for_function("$('from').value==='My location'")
  assert 'Location found' in page.locator('#androidLocationNotice').inner_text()
+ page.locator('#locate').click()
+ deadline=monotonic()+10
+ while len(page.permission_requests)<3 and monotonic()<deadline:page.wait_for_timeout(50)
+ assert len(page.permission_requests)==3
+ token=page.permission_requests[-1]
+ page.evaluate("setMode('drive');$('from').value='Different origin'")
+ page.evaluate(f'AndroidMapHome.locationPermissionResult({token},true)')
+ assert page.locator('#locate').is_enabled() and page.evaluate("gpsOneShots.length===1&&$('from').value==='Different origin'")
  assert len(nav)==1 and not errors,errors
  ctx.close()
  # Simulate active walking guidance with an available hidden-engine callback as a worst case.

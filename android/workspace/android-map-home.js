@@ -45,7 +45,7 @@ function mount(w){
  function stop(){gpsEpoch++;confirmed=false;if(watch!==null){w.navigator.geolocation?.clearWatch(watch);watch=null;}clearInterval(timer);timer=null;clearMarker();}
  function live(epoch){return epoch===gpsEpoch&&!paused&&!d.hidden&&!active()&&!online();}
  function renderFreshFix(){if(watch===null||paused||d.hidden||online()||active()||!ready()||!hasFreshFix())return;try{if(!w.__androidGpsMarker)w.__androidGpsMarker=new w.maplibregl.Marker({color:'#1769ef'}).setLngLat(last.coord).addTo(map);else w.__androidGpsMarker.setLngLat(last.coord);const marker=w.__androidGpsMarker.getElement();marker.classList.remove('android-gps-stale');marker.setAttribute('aria-label','Current GPS location');marker.title='Current GPS location';if(recenter){recenter=false;map.easeTo({center:last.coord,duration:250});}}catch{}}
- function start(){if(paused||d.hidden||active()||watch!==null||!asked||permissionDenied||online()||!w.navigator.geolocation)return;
+ function start(){if(paused||d.hidden||active()||watch!==null||!asked||permissionPending||permissionDenied||online()||!w.navigator.geolocation)return;
  const epoch=++gpsEpoch,filter=w.GPSRecovery?.create();watch=w.navigator.geolocation.watchPosition(p=>{
    if(!live(epoch))return;
    if(last&&Number.isFinite(p?.timestamp)&&p.timestamp<=last.time)return;
@@ -81,7 +81,7 @@ function mount(w){
  }
  function permissionTimeout(){
   if(!permissionPending)return;
-  clearPermissionRequest();permissionSnapshot=null;
+  clearPermissionRequest();permissionSnapshot=null;asked=false;
   gpsNotice('Location request did not complete. Tap GPS again or check app permissions.',8000);
  }
  function armPermissionTimer(){clearTimeout(permissionTimer);if(permissionPending&&!paused)permissionTimer=setTimeout(permissionTimeout,20000);}
