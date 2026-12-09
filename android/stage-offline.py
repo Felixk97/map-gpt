@@ -173,7 +173,10 @@ def stage_home(dest):
     patch(page,"()=>reject(Error('Location unavailable — check browser permission or enter a starting point.'))","err=>reject(Error(err?.code===1?'Location permission denied. Check Android app permissions.':err?.code===3?'GPS timed out. Move to an open area and try again.':'GPS fix unavailable. Check location services or enter a starting point.'))")
     patch(page,"status('Location found · GPS ±'+Math.round(fix.accuracy)+' m');","status('Location found · GPS ±'+Math.round(fix.accuracy)+' m');window.AndroidMapHome?.gpsNotice('Location found · GPS ±'+Math.round(fix.accuracy)+' m');")
     patch(page,"if(id===locationEpoch&&$('from').value===original&&activeMode===mode)status(e.message);","if(id===locationEpoch&&$('from').value===original&&activeMode===mode){status(e.message);window.AndroidMapHome?.gpsNotice(e.message,8000);}")
-    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC173').replace('1.0.0-rc.135','1.0.0-rc.173'))
+    patch(page,"async function locate(){const id=++locationEpoch,original=$('from').value,mode=activeMode;","async function locate(){const id=++locationEpoch,original=$('from').value,mode=activeMode,originalTo=$('to').value,originalRoute=routeEpoch;")
+    patch(page,"status('Getting your location…');try{const fix=await freshOrigin();","status('Getting your location…');try{const fix=await (window.AndroidMapHome?.acquireLocateFix?.()||freshOrigin());")
+    patch(page,"if(id!==locationEpoch||$('from').value!==original||activeMode!==mode)return;userPos=fix.coord;","if(id!==locationEpoch||$('from').value!==original||$('to').value!==originalTo||routeEpoch!==originalRoute||activeMode!==mode||window.SmartHooks?.active?.())return;userPos=fix.coord;")
+    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC174').replace('1.0.0-rc.135','1.0.0-rc.174'))
 
 def stage(out,allow_missing_vector=False):
     out=out.resolve(); allowed=(ROOT/'android/app/build').resolve()

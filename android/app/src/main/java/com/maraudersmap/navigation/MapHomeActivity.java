@@ -59,7 +59,7 @@ public final class MapHomeActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(root);root.requestApplyInsets();
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setGeolocationEnabled(true);
-        s.setUserAgentString(s.getUserAgentString()+" MaraudersMapAndroid/173");
+        s.setUserAgentString(s.getUserAgentString()+" MaraudersMapAndroid/174");
         locationAsked=getPreferences(MODE_PRIVATE).getBoolean("locationAsked",false);
         GeolocationPermissions.getInstance().clear("https://"+MapHomePolicy.HOST);
         GeolocationPermissions.getInstance().clear(MapHomePolicy.HOME);
@@ -147,7 +147,12 @@ public final class MapHomeActivity extends Activity {
         permissions.clear("https://"+MapHomePolicy.HOST);
         permissions.allow("https://"+MapHomePolicy.HOST);
         boolean precise=checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
-        sendLocate(true,precise?"":"Approximate location allowed. Precise location may be needed for navigation.");
+        if(!precise){
+            sendLocate(false,"Only approximate location is allowed. Enable precise location for reliable GPS.");
+            settingsPrompt("Precise location","Enable precise location in the app's Android permissions, then tap GPS again. You can still enter an origin manually.",android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));
+            return;
+        }
+        sendLocate(true,"");
     }
     private void requestLocate(long token){
         locateToken=token;locatePending=true;

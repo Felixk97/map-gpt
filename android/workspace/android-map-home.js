@@ -11,7 +11,8 @@ function transition(previous,next,{ready=false,active=false,route=false,failed=f
 }
 function mount(w){
  let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=false,confirmed=false,permissionDenied=false,permissionPending=false,keyboardVisible=false,permissionToken=0,permissionTimer=null,permissionSnapshot=null;
- const native=/MaraudersMapAndroid\/173\b/.test(w.navigator.userAgent||'');
+ const native=/MaraudersMapAndroid\/174\b/.test(w.navigator.userAgent||'');
+ let locateAttempt=null;
  const d=w.document,$=id=>d.getElementById(id),active=()=>!!w.SmartHooks?.active?.();
  const route=()=>{try{return typeof offlineHandoffSource!=='undefined'&&!!offlineHandoffSource?.button?.isConnected}catch{return false}};
  const ready=()=>{try{return typeof mapReady!=='undefined'&&mapReady}catch{return false}};
@@ -58,7 +59,7 @@ function mount(w){
  function update(){status();const box=$('androidGpsFallback');if(box)box.hidden=online()||ready();if(!online()&&!ready()){$('mapAvailabilityTitle').textContent='Map unavailable without internet';$('mapAvailabilityText').textContent='GPS still works. Missing map tiles and new routes need internet.';}if(online()||active())stop();else{start();if(!w.__androidGpsMarker)renderFreshFix();}report();}
  function connection(value){
  const r=transition(connected,value,{ready:ready(),active:active(),route:route(),failed:failed()});
- if(!r.changed)return;connected=value;
+ if(!r.changed)return;if(!value)cancelLocateFix();connected=value;
  try{Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>connected});}catch{}
  w.dispatchEvent(new Event(value?'online':'offline'));update();
  if(r.reload&&!reloadQueued){reloadQueued=true;w.setTimeout(()=>{if(online()&&!ready()&&!active()&&!route()&&failed())w.location.reload();else reloadQueued=false;},500);}
@@ -72,6 +73,52 @@ function mount(w){
   const el=$('androidLocationNotice');if(!el)return;
   el.textContent=message;el.hidden=!message;
   clearTimeout(gpsNotice.timer);if(message&&keep>0)gpsNotice.timer=setTimeout(()=>el.hidden=true,keep);
+ }
+ function cancelLocateFix(){locateAttempt?.cancel();}
+ // Bounded foreground acquisition; never accept a coarse or stale origin.
+ function acquireLocateFix(){
+  if(!native)return null;
+  cancelLocateFix();
+  return new Promise((resolve,reject)=>{
+   const geo=w.navigator.geolocation;
+   if(!geo||paused||d.hidden||active()||!online()){reject(Error('GPS unavailable right now. Tap Locate again.'));return;}
+   let ended=false,retrying=false,watchId=null,deadline=null;
+   const snapshot=locateSnapshot();
+   const current=()=>!paused&&!d.hidden&&!active()&&online()&&permissionCurrent(snapshot);
+   const finish=(error,value)=>{
+    if(ended)return;ended=true;clearTimeout(deadline);
+    if(watchId!==null)geo.clearWatch(watchId);
+    if(locateAttempt===attempt)locateAttempt=null;
+    error?reject(Error(error)):resolve(value);
+   };
+   const attempt={cancel:()=>finish('Location request cancelled. Tap GPS again.')};
+   locateAttempt=attempt;
+   const good=p=>{const f=w.SmartTools?.freshFix(p);return f&&f.time<=Date.now()+2000?f:null;};
+   const retry=()=>{
+    if(ended||retrying)return;
+    if(!current()){attempt.cancel();return;}
+    retrying=true;gpsNotice('Improving GPS accuracy…',0);
+    try{
+     const id=geo.watchPosition(p=>{
+      if(ended)return;
+      if(!current()){attempt.cancel();return;}
+      const f=good(p);if(f)finish(null,f);
+     },e=>{if(!ended&&e?.code===1)finish('Location permission denied. Check Android app permissions.');},
+     {enableHighAccuracy:true,maximumAge:0,timeout:15000});
+     if(ended)geo.clearWatch(id);else watchId=id;
+    }catch{finish('GPS unavailable. Check location services and try again.');}
+   };
+   deadline=setTimeout(()=>finish('Could not obtain accurate GPS. Move outdoors and tap GPS again.'),24000);
+   try{geo.getCurrentPosition(p=>{
+    if(ended||retrying)return;
+    if(!current()){attempt.cancel();return;}
+    const f=good(p);if(f)finish(null,f);else retry();
+   },e=>{
+    if(ended||retrying)return;
+    if(e?.code===1)finish('Location permission denied. Check Android app permissions.');else retry();
+   },{enableHighAccuracy:true,maximumAge:0,timeout:8000});}
+   catch{retry();}
+  });
  }
  function locateSnapshot(){return {mode:activeMode,epoch:locationEpoch,route:routeEpoch,from:$('from').value,to:$('to').value};}
  function permissionCurrent(s){const n=locateSnapshot();return s&&Object.keys(n).every(k=>n[k]===s[k]);}
@@ -98,7 +145,7 @@ function mount(w){
  }
  function requestNativeLocation(e){
   e.preventDefault();e.stopImmediatePropagation();if(permissionPending||active())return;
-  asked=true;permissionDenied=false;permissionPending=true;permissionSnapshot=locateSnapshot();
+  cancelLocateFix();asked=true;permissionDenied=false;permissionPending=true;permissionSnapshot=locateSnapshot();
   permissionToken=Math.max(Date.now(),permissionToken+1);
   $('locate').disabled=true;$('androidGpsStart').disabled=true;
   const info=$('status');if(info)info.textContent='Checking Android location permission…';
@@ -147,11 +194,11 @@ function mount(w){
  w.visualViewport?.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
  w.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
  w.addEventListener('marauder-map-ready',update);w.addEventListener('marauder-map-failed',update);w.addEventListener('online',update);w.addEventListener('offline',update);
- d.addEventListener('visibilitychange',()=>{if(d.hidden)stop();else update();});
+ d.addEventListener('visibilitychange',()=>{if(d.hidden){cancelLocateFix();stop();}else update();});
  d.addEventListener('click',e=>{if(online()||!e.target.closest?.('#routeBtn,#railRouteBtn'))return;e.preventDefault();e.stopImmediatePropagation();const b=$('androidConnection');if(b)b.textContent='No internet · existing route retained; reconnect to calculate a new route';},true);
  const hideRouteTools=()=>{for(const e of d.querySelectorAll('#routeResults button,#railRouteResults button'))if(/^Save offline$|^Save journey for offline reference$|^Save to offline journey library$|^Open.*(?:Android|native).*navigation$/i.test(e.textContent.trim()))e.style.setProperty('display','none','important');};
  const observer=new MutationObserver(hideRouteTools);for(const id of ['routeResults','railRouteResults'])if($(id))observer.observe($(id),{childList:true,subtree:true});hideRouteTools();update();}
  if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',init,{once:true});else init();
- return {connection,keyboard,locationPermissionResult,showRouteResults,gpsNotice,releaseLocateGPS(){if(watch!==null){stop();report();}},pause(){paused=true;clearTimeout(permissionTimer);stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;armPermissionTimer();w.dispatchEvent(new Event('marauder-android-resume'));update();}};
+ return {connection,keyboard,locationPermissionResult,showRouteResults,gpsNotice,acquireLocateFix,releaseLocateGPS(){cancelLocateFix();if(watch!==null){stop();report();}},pause(){paused=true;cancelLocateFix();clearTimeout(permissionTimer);stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;armPermissionTimer();w.dispatchEvent(new Event('marauder-android-resume'));update();}};
 }
 return {fix,transition,mount};});

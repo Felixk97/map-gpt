@@ -1,0 +1,3 @@
+# RC174 — reliable GPS acquisition
+
+Based on verified RC173. Explicit Locate requests require precise Android permission (approximate access is not treated as navigation-grade). The native home retries a weak or timed-out first reading with a single foreground-only GPS watcher for up to 24 seconds total. It accepts only fresh, accurate coordinates, releases the watcher after success, and cancels on pause, lost internet or the start of guidance. A changed origin, destination or route cannot be overwritten by the old acquisition. The existing GPS-only fallback and manual offline-download suspension remain. Staged Chromium exercises weak fixes, retry cleanup, permission responses and stale callbacks; it cannot reproduce physical GPS or Android permission dialogs.
