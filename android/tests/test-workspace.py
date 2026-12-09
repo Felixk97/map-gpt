@@ -40,7 +40,9 @@ class WorkspaceTests(unittest.TestCase):
         out=ROOT/'android/app/build/generated/testWorkspaceAssets';mod.stage(out,True);d=out/'workspace/home'
         html=(d/'index.html').read_text()
         self.assertIn('android-map-home.js',html);self.assertIn('androidGpsFallback',html)
-        self.assertIn("if(navigator.onLine===false&&!ready)fail('Internet connection lost');",html)
+        self.assertNotIn("if(navigator.onLine===false&&!ready)fail('Internet connection lost');",html)
+        self.assertIn("No usable cached map frame",html)
+        self.assertIn("navigator.onLine===false?5000:35000",html)
         self.assertIn('if(false&&window.AndroidHandoff?.eligible',html)
         self.assertNotIn('service.register(', (d/'assets/offline-init.js').read_text())
         self.assertIn('Bundled map engine unavailable',(d/'assets/maplibre-loader.js').read_text())
@@ -51,5 +53,5 @@ class WorkspaceTests(unittest.TestCase):
     def test_security_wiring(self):
         src=(ROOT/'android/app/src/main/java/com/maraudersmap/navigation/OfflineWorkspaceActivity.java').read_text();self.assertIn('setAllowFileAccess(false)',src);self.assertIn('setAllowContentAccess(false)',src);self.assertIn('setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)',src);self.assertIn('setInstanceFollowRedirects(false)',src);self.assertNotIn('addJavascriptInterface',src);self.assertIn('OfflineWorkspacePolicy.publicData(path)',src);self.assertIn('OfflineWorkspacePolicy.overpass(url)',src);self.assertIn('OfflineWorkspacePolicy.onlineReview(',src);self.assertIn('finishGeo(false)',src)
     def test_build_wiring(self):
-        src=(ROOT/'android/app/build.gradle').read_text();self.assertIn("versionName '1.0 RC170'",src);self.assertIn('stageOfflineWorkspace',src);self.assertIn('sourceSets.main.assets.srcDir(offlineAssets)',src);self.assertIn('dependsOn',src)
+        src=(ROOT/'android/app/build.gradle').read_text();self.assertIn("versionName '1.0 RC171'",src);self.assertIn('stageOfflineWorkspace',src);self.assertIn('sourceSets.main.assets.srcDir(offlineAssets)',src);self.assertIn('dependsOn',src)
 if __name__=='__main__':unittest.main()

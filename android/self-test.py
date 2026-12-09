@@ -17,7 +17,7 @@ def main():
     staged=run('Stage offline workspace',[sys.executable,str(ANDROID/'stage-offline.py'),'--allow-missing-vector'])
     run('Build configuration',[sys.executable,str(TESTS/'test-build.py')]);run('APK verifier fixtures',[sys.executable,str(TESTS/'test-apk-verifier.py')]);run('Workspace configuration',[sys.executable,str(TESTS/'test-workspace.py')])
     if shutil.which('node') and shutil.which('javac') and shutil.which('java'):
-        tests=sorted((ROOT/'tests').glob('*.test.js'))+sorted(TESTS.glob('*.test.js'))
+        tests=sorted((ROOT/'tests').glob('*.test.js'))+sorted(TESTS.glob('*.test.js'))+sorted(TESTS.glob('*.test.cjs'))
         if not staged:tests=[t for t in tests if t.name!='verified-resume.test.js'];skip('Verified resume tests','workspace staging failed')
         run('Node regression',['node','--test',*map(str,tests)])
     else:skip('Node regression','Node and JDK tools required for native parity fixtures')
@@ -32,7 +32,7 @@ def main():
         except ImportError:skip('Browser checks','install Playwright and a compatible Chromium')
         else:
             if staged:
-                for name in ('workspace-ui-simulation.py','nav-lifecycle-simulation.py','vector-render-simulation.py','workspace-browser.py'):run(name,[sys.executable,str(TESTS/name)],blocked=(77,) if name=='workspace-browser.py' else ())
+                for name in ('workspace-ui-simulation.py','nav-lifecycle-simulation.py','vector-render-simulation.py','workspace-browser.py','map-home-browser.py'):run(name,[sys.executable,str(TESTS/name)],blocked=(77,) if name=='workspace-browser.py' else ())
             else:skip('Browser checks','workspace staging failed')
     else:print('Browser checks not requested; use --browser to include.')
     print('\n=== Summary ===');[print(s+' '+n) for n,s in results]

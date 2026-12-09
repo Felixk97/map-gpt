@@ -17,7 +17,27 @@
   const unique=[...new Set(ds)],stride=Math.max(1,Math.ceil(unique.length/220)),local=unique.filter((d,i)=>i%stride===0||d===offset||i===unique.length-1).map(d=>{const [x,y]=xy(at(d));return [(x*dy-y*dx)/length,-(x*dx+y*dy)/length];});
   const scale=Math.min(2,102/Math.max(1,...local.map(p=>Math.abs(p[0]))),65/Math.max(1,...local.map(p=>Math.abs(p[1]))));return {path:local.map(([x,y])=>[120+x*scale,83+y*scale]),anchor:[120,83]};
  }
- function locate(p,idx,min=0,max=Infinity){let best=null;const {coords,offsets}=idx;for(let i=1;i<coords.length;i++){if(offsets[i]<min||offsets[i-1]>max)continue;let a=coords[i-1],b=coords[i],scale=Math.cos(p[1]*Math.PI/180),x=(b[0]-a[0])*scale,y=b[1]-a[1],u=((p[0]-a[0])*scale*x+(p[1]-a[1])*y)/(x*x+y*y||1);let span=offsets[i]-offsets[i-1],lo=span?Math.max(0,(min-offsets[i-1])/span):0,hi=span?Math.min(1,(max-offsets[i-1])/span):1;if(lo>hi)continue;u=Math.max(lo,Math.min(hi,u));let q=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u],d=meters(p,q),offset=offsets[i-1]+u*(offsets[i]-offsets[i-1]);if(offset<min-1e-7||offset>max+1e-7)continue;if(!best||d<best.distance)best={offset,distance:d,point:q}}return best}
+ function locate(p,idx,min=0,max=Infinity){
+  let best=null;const {coords,offsets}=idx;
+  // Index offsets are monotonic. Delimit candidate segments without scanning the rest of the route.
+  function boundary(d,strict=false){let lo=0,hi=offsets.length;while(lo<hi){const mid=lo+((hi-lo)>>>1),v=offsets[mid];if(v<d||(strict&&v===d))lo=mid+1;else hi=mid;}return lo;}
+  const sorted=Number.isFinite(idx.total);
+  const first=sorted&&min>0?Math.max(1,boundary(min)):1;
+  const end=sorted&&max<Infinity?Math.min(coords.length,boundary(max,true)+1):coords.length;
+  if(first>=end)return null;
+  const scale=Math.cos(p[1]*Math.PI/180);
+  for(let i=first;i<end;i++){
+   const start=offsets[i-1],finish=offsets[i],a=coords[i-1],b=coords[i];
+   if(finish<min||start>max)continue;
+   const x=(b[0]-a[0])*scale,y=b[1]-a[1],span=finish-start,lo=span?Math.max(0,(min-start)/span):0,hi=span?Math.min(1,(max-start)/span):1;
+   if(lo>hi)continue;
+   let u=((p[0]-a[0])*scale*x+(p[1]-a[1])*y)/(x*x+y*y||1);u=Math.max(lo,Math.min(hi,u));
+   const q=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u],d=meters(p,q),offset=start+u*span;
+   if(offset<min-1e-7||offset>max+1e-7)continue;
+   if(!best||d<best.distance)best={offset,distance:d,point:q};
+  }
+  return best;
+ }
  function lanes(raw,source){if(!Array.isArray(raw)||!raw.length||raw.length>24)return [];const tt=source==='TomTom';const out=[];for(const l of raw){if(!l||typeof l!=='object')return [];const values=tt?l.directions:l.indications;if(!Array.isArray(values)||!values.length||values.some(v=>typeof v!=='string'||!norm(v).trim()))return [];const directions=values.map(norm);const follow=tt?norm(l.follow):l.valid===true&&directions.length===1?directions[0]:'';if(directions.some(d=>!Object.hasOwn(arrows,d)||d==='none')||(tt&&follow&&!directions.includes(follow)))return [];out.push({directions,follow,valid:tt?!!follow:l.valid===true});}return out;}
  function events(route){let coords=route.geometry?.coordinates;if(!coords?.length||!coords.every(finite))return [];let idx=index(coords),out=[],last=0;
  if(route.providerGuidance){let g=route.providerGuidance;for(let s of g.sections||[]){if(s.sectionType!=='LANES'||!Number.isInteger(s.startPointIndex)||!Number.isInteger(s.endPointIndex)||s.startPointIndex<0||s.endPointIndex<s.startPointIndex||!coords[s.endPointIndex])continue;let ls=lanes(s.lanes,'TomTom');if(!ls.some(l=>l.valid))continue;let ins=(g.instructions||[]).find(i=>Number.isInteger(i.pointIndex)&&i.pointIndex>=s.endPointIndex&&idx.offsets[i.pointIndex]-idx.offsets[s.endPointIndex]<=300);out.push({source:'TomTom',point:coords[s.startPointIndex],offset:idx.offsets[s.startPointIndex],end:idx.offsets[s.endPointIndex],lanes:ls,title:ins?.message||'Follow the indicated lanes',road:ins?.street||'',exit:ins?.exitNumber||''})}}
