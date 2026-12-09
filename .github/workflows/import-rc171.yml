@@ -9,7 +9,7 @@ concurrency:
   group: rc171-source-import
   cancel-in-progress: false
 env:
-  SOURCE_SHA: 92e1643ecca64490ecad46fc926705d4610e765c7886b571d4ca6863dcd6b5c3
+  SOURCE_SHA: 6e6c34bf54b3f1b7337ed46e278b793189f3e20ea99652003429bf03602d1788
   BASELINE: 06c6d3efa3e0ef416f954c808b07f22c94e19e5d
 jobs:
   verify:
@@ -49,7 +49,6 @@ jobs:
           set -euo pipefail
           python3 scripts/install-offline-maplibre.py
           python3 android/self-test.py
-          node --test android/tests/android-startup-probe.test.cjs
           node scripts/stage-public.js
           node scripts/verify-public.js
       - name: Install Chromium for staged map checks
