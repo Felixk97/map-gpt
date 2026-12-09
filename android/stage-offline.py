@@ -138,7 +138,7 @@ def stage_home(dest):
     patch(page,'const width=el.clientWidth,height=el.clientHeight,dpr=window.devicePixelRatio||1;','const width=el.clientWidth,height=el.clientHeight,ratio=androidMapPixelRatio(),dpr=ratio??(window.devicePixelRatio||1);')
     patch(page,'renderer.resize();androidMapSize={renderer,width,height,dpr};','if(renderer.setPixelRatio&&renderer.getPixelRatio?.()!==dpr)renderer.setPixelRatio(ratio);else renderer.resize();\n androidMapSize={renderer,width,height,dpr};')
     patch(page,"window.addEventListener('resize',queueAndroidMapResize);","window.addEventListener('resize',queueAndroidMapResize);\ndocument.addEventListener('DOMContentLoaded',queueAndroidMapResize,{once:true});\n$('jtBattery')?.addEventListener('change',queueAndroidMapResize);")
-    patch(page,'attributionControl:true,trackResize:false','attributionControl:true,trackResize:false,pixelRatio:androidMapPixelRatio()')
+    patch(page,'attributionControl:true,trackResize:false','attributionControl:{compact:true},trackResize:false,pixelRatio:androidMapPixelRatio()')
     patch(page,'Battery saver (less map animation, normal screen lock at start)','Battery saver (lighter map rendering, less animation, normal screen lock)')
     patch(page,"startupRetryUsed=false,startupRetryTimer=null;","startupRetryUsed=false,startupRetryTimer=null,androidHasRendered=false,graphicsInterrupted=false;")
     patch(page,"mapAvailability('ready');notice('');$('mapBasicSwitch').hidden=","mapAvailability('ready');notice('');graphicsInterrupted=false;if(androidHasRendered){status(window.SmartHooks?.active?.()?'Map graphics restored · guidance retained':'Map graphics restored');return;}androidHasRendered=true;$('mapBasicSwitch').hidden=")
@@ -156,7 +156,7 @@ def stage_home(dest):
     patch(home/'assets/mobility-guide-ui.js','opts.marker?.(m.displayCoord);','marker=m.displayCoord;opts.marker?.(marker);')
     patch(home/'assets/mobility-guide-ui.js','current={stop:halt,active:()=>active,connectionLost()','current={stop:halt,active:()=>active,suspendAndroidGPS,subscribeAndroidGPS,connectionLost()')
     patch(home/'assets/mobility-guide-ui.js',"window.addEventListener('pagehide',stop);","window.addEventListener('marauder-android-pause',()=>{androidForeground=false;current?.suspendAndroidGPS();});window.addEventListener('marauder-android-resume',()=>{androidForeground=true;current?.subscribeAndroidGPS();});document.addEventListener('visibilitychange',()=>{if(document.hidden)current?.suspendAndroidGPS();else current?.subscribeAndroidGPS();});window.addEventListener('pagehide',stop);")
-    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC171').replace('1.0.0-rc.135','1.0.0-rc.171'))
+    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC172').replace('1.0.0-rc.135','1.0.0-rc.172'))
 
 def stage(out,allow_missing_vector=False):
     out=out.resolve(); allowed=(ROOT/'android/app/build').resolve()

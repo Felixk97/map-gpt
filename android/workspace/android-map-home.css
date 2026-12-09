@@ -8,3 +8,31 @@
 #androidMapCheck dt{font-weight:600}#androidMapCheck dd{margin:0;overflow-wrap:anywhere}
 
 .android-gps-stale{filter:grayscale(.75) opacity(.58)}
+
+/* RC172: the Android viewport is the usable area inside the native system bars. */
+@media (max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+  .app:not(.nav-active):not(.map-expanded):not(.details-expanded){
+    grid-template-rows:minmax(0,1fr) minmax(0,var(--rc79-sheet,30%))!important;
+  }
+  .app:not(.nav-active).details-expanded:not(.map-expanded){
+    grid-template-rows:minmax(0,33fr) minmax(0,67fr)!important;
+  }
+  .app:not(.nav-active).map-expanded{grid-template-rows:minmax(0,1fr) 0!important;}
+  .app .sidebar>.brand{padding:4px 8px!important;margin-bottom:3px!important;gap:5px;}
+  .app .sidebar>.brand h1{font-size:clamp(11px,3.4vw,16px);}
+  .app .sidebar>.brand .btn{padding:5px;min-width:36px;min-height:36px;}
+  .app .sidebar .sheet-handle button{padding:4px 0 3px;}
+  .app:not(.nav-active) .weather-wrap{top:8px!important;left:8px!important;width:min(325px,calc(100% - 16px))!important;z-index:26;}
+  .app:not(.nav-active) .map-controls{
+    top:48px!important;right:8px!important;display:grid!important;
+    grid-template-columns:repeat(5,40px)!important;gap:5px!important;align-items:start!important;justify-items:center!important;
+  }
+  .app .map-controls .map-relief-tools{display:contents!important;}
+  .app .map-controls .map-relief-feedback{grid-column:auto!important;}
+  .app .map-controls #zoomIn,.app .map-controls #zoomOut,.app .map-controls .map-relief-tools>button,.app .map-controls .map-relief-feedback summary{
+    width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+  }
+  .app .map-controls .map-relief-message{right:0!important;top:calc(100% + 5px);bottom:auto!important;max-width:calc(100vw - 20px);width:180px;}
+  .app:not(.nav-active) .map-view-btn{bottom:40px!important;}
+  .app:not(.nav-active) .maplibregl-ctrl-attrib.maplibregl-compact{max-width:calc(100vw - 24px);}
+}

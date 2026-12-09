@@ -33,11 +33,27 @@ public final class MapHomeActivity extends Activity {
     private boolean foreground;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        web=new WebView(this);setContentView(web);
-        if(android.os.Build.VERSION.SDK_INT>=30)web.setOnApplyWindowInsetsListener((v,i)->{
-            android.graphics.Insets bars=i.getInsets(android.view.WindowInsets.Type.systemBars());
-            v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return i;
-        });
+        // Edge-to-edge on Android 15+ still requires real layout insets. Pad a parent,
+        // not the WebView's internal content, so the CSS viewport excludes system bars.
+        android.widget.FrameLayout root=new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xfff4f7fb);
+        web=new WebView(this);
+        root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController controller=getWindow().getInsetsController();
+            if(controller!=null)controller.setSystemBarsAppearance(
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            root.setOnApplyWindowInsetsListener((v,i)->{
+                android.graphics.Insets bars=i.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime=i.getInsets(android.view.WindowInsets.Type.ime());
+                v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
+                return android.view.WindowInsets.CONSUMED;
+            });
+        }
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        setContentView(root);root.requestApplyInsets();
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setGeolocationEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setSupportMultipleWindows(false);s.setJavaScriptCanOpenWindowsAutomatically(false);

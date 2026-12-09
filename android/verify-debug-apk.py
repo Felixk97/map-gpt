@@ -30,6 +30,7 @@ def verify_badging(text,version_code,version_name):
     if any(fields.get(k)!=v for k,v in {'name':PACKAGE,'versionCode':str(version_code),'versionName':version_name}.items()):raise ValueError('APK package/version mismatch')
     if "sdkVersion:'26'" not in text.splitlines() or "targetSdkVersion:'35'" not in text.splitlines():raise ValueError('APK SDK version mismatch')
     if not any(l.startswith('launchable-activity: name=\''+PACKAGE+'.MapHomeActivity\'') for l in text.splitlines()):raise ValueError('Expected launcher missing')
+    if not any(l.startswith('application-icon-') and re.search(r":'[^']+'",l) for l in text.splitlines()):raise ValueError('Application launcher icon missing')
     if not any(l.startswith('application-debuggable') for l in text.splitlines()):raise ValueError('Expected debug build')
     if any('android.permission.ACCESS_BACKGROUND_LOCATION' in l for l in text.splitlines() if l.startswith('uses-permission')):raise ValueError('Unexpected background location permission')
 def main():

@@ -31,7 +31,7 @@ concurrency:
 jobs:
   compile-debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,6 +71,14 @@ jobs:
         run: python3 scripts/install-offline-maplibre.py
       - name: Run configuration and synthetic routing checks
         run: python3 android/self-test.py
+      - name: Install Chromium for staged UI regression
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify staged Android map UI and navigation continuity
+        run: |
+          python3 android/stage-offline.py
+          python3 android/tests/map-home-browser.py
       - name: Compile debug APK with placeholder key
         run: python3 android/build-release.py --compile-only
       - name: Verify debug APK identity and offline workspace

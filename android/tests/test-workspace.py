@@ -36,6 +36,24 @@ class WorkspaceTests(unittest.TestCase):
     def test_rc163_render_and_foreground(self):
         out=ROOT/'android/app/build/generated/testWorkspaceAssets';mod.stage(out,True);d=out/'workspace';view=(d/'assets/regional-view.js').read_text();vector=(d/'assets/regional-vector-panel.js').read_text();src=(ROOT/'android/app/src/main/java/com/maraudersmap/navigation/OfflineWorkspaceActivity.java').read_text()
         self.assertIn('if(!vectorPanel?.isActive())draw()',view);self.assertIn('onStandardView:schedule',view);self.assertIn('if(wasActive&&!closed)onStandardView?.()',vector);self.assertIn('currentHighlight!==lastHighlight',vector);self.assertIn('if(!foreground||port!=routePort',src);self.assertIn('foreground=false;stopWatch()',src);self.assertIn('foreground=true;',src)
+    def test_rc172_android_layout_resources(self):
+        ns='{http://schemas.android.com/apk/res/android}'
+        manifest=ET.parse(ROOT/'android/app/src/main/AndroidManifest.xml').getroot()
+        app=manifest.find('application')
+        self.assertEqual(app.get(ns+'icon'),'@mipmap/ic_launcher')
+        self.assertEqual(app.get(ns+'roundIcon'),'@mipmap/ic_launcher_round')
+        res=ROOT/'android/app/src/main/res'
+        for name in ('ic_launcher','ic_launcher_round'):
+            icon=ET.parse(res/'mipmap-anydpi-v26'/f'{name}.xml').getroot()
+            self.assertEqual(icon.tag,'adaptive-icon')
+            self.assertEqual(icon.find('foreground').get(ns+'drawable'),'@drawable/ic_map_foreground')
+        native=(ROOT/'android/app/src/main/java/com/maraudersmap/navigation/MapHomeActivity.java').read_text()
+        self.assertIn('setDecorFitsSystemWindows(false)',native)
+        self.assertIn('root.setOnApplyWindowInsetsListener',native)
+        self.assertIn('WindowInsets.Type.displayCutout()',native)
+        self.assertIn('setContentView(root);root.requestApplyInsets()',native)
+        self.assertIn('Math.max(bars.bottom,ime.bottom)',native)
+        self.assertNotIn('web.setOnApplyWindowInsetsListener',native)
     def test_map_first_home(self):
         out=ROOT/'android/app/build/generated/testWorkspaceAssets';mod.stage(out,True);d=out/'workspace/home'
         html=(d/'index.html').read_text()
@@ -53,5 +71,5 @@ class WorkspaceTests(unittest.TestCase):
     def test_security_wiring(self):
         src=(ROOT/'android/app/src/main/java/com/maraudersmap/navigation/OfflineWorkspaceActivity.java').read_text();self.assertIn('setAllowFileAccess(false)',src);self.assertIn('setAllowContentAccess(false)',src);self.assertIn('setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)',src);self.assertIn('setInstanceFollowRedirects(false)',src);self.assertNotIn('addJavascriptInterface',src);self.assertIn('OfflineWorkspacePolicy.publicData(path)',src);self.assertIn('OfflineWorkspacePolicy.overpass(url)',src);self.assertIn('OfflineWorkspacePolicy.onlineReview(',src);self.assertIn('finishGeo(false)',src)
     def test_build_wiring(self):
-        src=(ROOT/'android/app/build.gradle').read_text();self.assertIn("versionName '1.0 RC171'",src);self.assertIn('stageOfflineWorkspace',src);self.assertIn('sourceSets.main.assets.srcDir(offlineAssets)',src);self.assertIn('dependsOn',src)
+        src=(ROOT/'android/app/build.gradle').read_text();self.assertIn("versionName '1.0 RC172'",src);self.assertIn('stageOfflineWorkspace',src);self.assertIn('sourceSets.main.assets.srcDir(offlineAssets)',src);self.assertIn('dependsOn',src)
 if __name__=='__main__':unittest.main()

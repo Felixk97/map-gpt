@@ -1,0 +1,3 @@
+# Android RC172 — phone layout fixes
+
+Based on verified RC171, with the existing app and website deployment preserved. Android-only staged map changes: system-bar/cutout/keyboard insets are handled by the native parent layout; initial portrait map/detail split is 70/30; expand and drag controls remain available; zoom, buildings, terrain and information controls are aligned in one compact row; attribution stays accessible in compact mode. Adds an adaptive launcher icon and round icon, with a parchment/compass motif. No manual offline downloads re-enabled. Physical phone verification required for system-bar geometry, keyboard and launcher placement. Debug APK compilation and browser checks must pass before installation.

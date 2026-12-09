@@ -49,6 +49,15 @@ with sync_playwright() as pw:
     return ctx,page,errors,mainnav,route_calls
  ctx,page,errors,nav,calls=setup()
  page.wait_for_function("mapReady===true",timeout=18000)
+ # RC172: measure actual rendered geometry at phone size, not merely CSS strings.
+ layout=page.evaluate("""()=>{const rect=id=>document.getElementById(id).getBoundingClientRect();const app=document.querySelector('.app').getBoundingClientRect();const m=document.querySelector('.map-wrap').getBoundingClientRect();const s=document.querySelector('.sidebar').getBoundingClientRect();const buttons=['zoomIn','zoomOut','toggle3d','onlineTerrain','mapReliefFeedback'].map(rect);return {map:m.height/app.height,sheet:s.height/app.height,buttonY:buttons.map(r=>r.top),buttonRight:buttons.map(r=>r.right),weather:rect('weatherPill').top,top:m.top};}""")
+ assert .66<=layout['map']<=.74 and .26<=layout['sheet']<=.34,layout
+ assert max(layout['buttonY'])-min(layout['buttonY'])<=2 and max(layout['buttonRight'])<=390,layout
+ assert layout['weather']>=layout['top']+4,layout
+ page.locator('#sheetSize').evaluate('(el)=>el.click()')
+ page.wait_for_function("document.querySelector('.app').classList.contains('details-expanded')")
+ assert page.locator('.sidebar').bounding_box()['height']>844*.60
+ page.locator('#sheetSize').evaluate('(el)=>el.click()')
  assert page.locator('#offlineMainMap').is_hidden()
  assert page.locator('#settingsOffline').is_hidden()
  assert page.locator('button[aria-label="Saved routes"]').is_hidden()
