@@ -1,0 +1,3 @@
+# RC173 — GPS permission and search interaction hardening
+
+Built from verified RC172. A unique numeric permission request token rejects late callbacks; the button is released after a foreground timeout and a permission reply cannot replace the origin of a changed journey. The trusted map origin receives WebView location access only after explicit OS permission. GPS errors distinguish permission, timeout and unavailable fixes. Status appears directly on the map. Place suggestions retain the keyboard layout through the selection tap. Browser fixtures simulate the native permission reply and one-shot GPS result; physical Android permission, keyboard and live GPS still require device verification. No manual offline downloads enabled, no deployment changes.

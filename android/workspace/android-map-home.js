@@ -10,8 +10,8 @@ function transition(previous,next,{ready=false,active=false,route=false,failed=f
  return {changed:true,reload:previous===false&&next&&failed&&!ready&&!active&&!route};
 }
 function mount(w){
- let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=false,confirmed=false,permissionDenied=false,permissionPending=false,keyboardVisible=false;
- const native=/MaraudersMapAndroid\/172\b/.test(w.navigator.userAgent||'');
+ let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=false,confirmed=false,permissionDenied=false,permissionPending=false,keyboardVisible=false,permissionToken=0,permissionTimer=null,permissionSnapshot=null;
+ const native=/MaraudersMapAndroid\/173\b/.test(w.navigator.userAgent||'');
  const d=w.document,$=id=>d.getElementById(id),active=()=>!!w.SmartHooks?.active?.();
  const route=()=>{try{return typeof offlineHandoffSource!=='undefined'&&!!offlineHandoffSource?.button?.isConnected}catch{return false}};
  const ready=()=>{try{return typeof mapReady!=='undefined'&&mapReady}catch{return false}};
@@ -68,23 +68,44 @@ function mount(w){
  hide($('settingsOffline')?.nextElementSibling);hide($('openDownloadedHere')?.closest('section'));
  for(const e of d.querySelectorAll('[data-settings-jump="settingsOffline"], a[href*="offline-"], a[href*="offline.html"], .availability-note, button[aria-label="Saved routes"]'))hide(e);
  }
- function locationPermissionResult(ok,message=''){
-  if(!permissionPending)return;
-  permissionPending=false;
+ function gpsNotice(message,keep=5000){
+  const el=$('androidLocationNotice');if(!el)return;
+  el.textContent=message;el.hidden=!message;
+  clearTimeout(gpsNotice.timer);if(message&&keep>0)gpsNotice.timer=setTimeout(()=>el.hidden=true,keep);
+ }
+ function locateSnapshot(){return {mode:activeMode,epoch:locationEpoch,route:routeEpoch,from:$('from').value,to:$('to').value};}
+ function permissionCurrent(s){const n=locateSnapshot();return s&&Object.keys(n).every(k=>n[k]===s[k]);}
+ function clearPermissionRequest(){
+  permissionPending=false;clearTimeout(permissionTimer);permissionTimer=null;
   $('locate').disabled=false;$('androidGpsStart').disabled=false;
-  if(!ok){permissionDenied=true;const info=$('status');if(info)info.textContent=message||permissionNotice;const gps=$('androidGpsStatus');if(gps)gps.textContent=message||permissionNotice;return;}
+ }
+ function permissionTimeout(){
+  if(!permissionPending)return;
+  clearPermissionRequest();permissionSnapshot=null;
+  gpsNotice('Location request did not complete. Tap GPS again or check app permissions.',8000);
+ }
+ function armPermissionTimer(){clearTimeout(permissionTimer);if(permissionPending&&!paused)permissionTimer=setTimeout(permissionTimeout,20000);}
+ function locationPermissionResult(token,ok,message=''){
+  if(!permissionPending||token!==permissionToken)return;
+  const snapshot=permissionSnapshot;clearPermissionRequest();permissionSnapshot=null;
+  if(!ok){permissionDenied=true;asked=false;const info=$('status');if(info)info.textContent=message||permissionNotice;const gps=$('androidGpsStatus');if(gps)gps.textContent=message||permissionNotice;gpsNotice(message||permissionNotice,9000);return;}
   permissionDenied=false;
+  // Do not change the origin of a different journey after a permission dialog closes.
+  if(active()||!permissionCurrent(snapshot)){asked=false;gpsNotice('Location enabled. Tap GPS again to use it for this journey.');return;}
+  gpsNotice(message||'Getting current location…',12000);
   if(!online()){recenter=true;start();report();}
-  else if(!active()&&ready())locate();
+  else if(ready())locate();
  }
  function requestNativeLocation(e){
   e.preventDefault();e.stopImmediatePropagation();if(permissionPending||active())return;
-  asked=true;permissionDenied=false;permissionPending=true;
+  asked=true;permissionDenied=false;permissionPending=true;permissionSnapshot=locateSnapshot();
+  permissionToken=Math.max(Date.now(),permissionToken+1);
   $('locate').disabled=true;$('androidGpsStart').disabled=true;
   const info=$('status');if(info)info.textContent='Checking Android location permission…';
+  gpsNotice('Checking location permission…',0);armPermissionTimer();
   // A fixed same-origin main-frame navigation intercepted by the native Activity.
-  // No JavaScript interface, arbitrary URLs or coordinates cross this boundary.
-  w.location.assign('/__android_location_permission');
+  // The numeric token contains no coordinates or user data.
+  try{w.location.assign('/__android_location_permission?request='+permissionToken);}catch{permissionTimeout();}
  }
  const app=()=>d.querySelector('.app'),pane=()=>d.querySelector('.sidebar');
  const phone=()=>w.matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait)').matches;
@@ -119,6 +140,9 @@ function mount(w){
  $('locate')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;if(!online()){e.preventDefault();e.stopImmediatePropagation();recenter=true;start();}},true);
  $('androidGpsStart')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;recenter=true;start();report();});
  d.addEventListener('focusin',e=>{if(!searchField(e.target)||active()||(!phone()&&!native))return;const a=app();a.classList.add('android-search-focus');w.requestAnimationFrame(keepSearchVisible);});
+ // Keep the search viewport stable between pointer-down and the suggestion click.
+ d.addEventListener('pointerdown',e=>{if(e.target.closest?.('.suggestion[role="option"]')&&searchField(d.activeElement))e.preventDefault();},true);
+ d.addEventListener('click',e=>{if(e.target.closest?.('.suggestion[role="option"]')){if(searchField(d.activeElement))d.activeElement.blur();finishSearch();}});
  d.addEventListener('focusout',()=>w.requestAnimationFrame(()=>{if(!searchField(d.activeElement))finishSearch();}));
  w.visualViewport?.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
  w.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
@@ -128,6 +152,6 @@ function mount(w){
  const hideRouteTools=()=>{for(const e of d.querySelectorAll('#routeResults button,#railRouteResults button'))if(/^Save offline$|^Save journey for offline reference$|^Save to offline journey library$|^Open.*(?:Android|native).*navigation$/i.test(e.textContent.trim()))e.style.setProperty('display','none','important');};
  const observer=new MutationObserver(hideRouteTools);for(const id of ['routeResults','railRouteResults'])if($(id))observer.observe($(id),{childList:true,subtree:true});hideRouteTools();update();}
  if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',init,{once:true});else init();
- return {connection,keyboard,locationPermissionResult,showRouteResults,releaseLocateGPS(){if(watch!==null){stop();report();}},pause(){paused=true;stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;w.dispatchEvent(new Event('marauder-android-resume'));update();}};
+ return {connection,keyboard,locationPermissionResult,showRouteResults,gpsNotice,releaseLocateGPS(){if(watch!==null){stop();report();}},pause(){paused=true;clearTimeout(permissionTimer);stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;armPermissionTimer();w.dispatchEvent(new Event('marauder-android-resume'));update();}};
 }
 return {fix,transition,mount};});

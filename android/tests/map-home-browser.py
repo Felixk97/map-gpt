@@ -14,11 +14,12 @@ for i in range(28):
 style={'version':8,'sources':{'cached-fixture':{'type':'geojson','data':{'type':'FeatureCollection','features':features}}},'layers':[{'id':'background','type':'background','paint':{'background-color':'#d4e4f6'}},{'id':'fixture','type':'line','source':'cached-fixture','paint':{'line-color':['get','color'],'line-width':6}}]}
 with sync_playwright() as pw:
  b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
- def setup(cold=False,cached=True,reconnect_fixture=False,dpr=1,battery=False,defer_style=False):
-    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=dpr,service_workers='block');page=ctx.new_page();page.set_default_timeout(11000);errors=[];mainnav=[];route_calls=[];style_requests=0
+ def setup(cold=False,cached=True,reconnect_fixture=False,dpr=1,battery=False,defer_style=False,native=False):
+    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=dpr,service_workers='block',**({'user_agent':'Android MaraudersMapAndroid/173'} if native else {}));page=ctx.new_page();page.set_default_timeout(11000);errors=[];mainnav=[];route_calls=[];style_requests=0
     page.style_attempts=[]
     page.rescue_attempts=[]
     page.pending_style=[]
+    page.permission_requests=[]
     def classify(request):
        url=urlsplit(request.url)
        if url.hostname=='tiles.openfreemap.org' and url.path=='/styles/liberty':page.style_attempts.append(request.url)
@@ -30,6 +31,10 @@ with sync_playwright() as pw:
        nonlocal style_requests
        u=urlsplit(r.request.url)
        if u.hostname=='jalantuju.netlify.app':
+          if native and u.path=='/__android_location_permission':
+             from urllib.parse import parse_qs
+             page.permission_requests.append(int(parse_qs(u.query)['request'][0]))
+             r.fulfill(status=204,body='');return
           if u.path in ('/.netlify/functions/route','/.netlify/functions/routing','/.netlify/functions/rail'):route_calls.append(u.path)
           local=home/(u.path.lstrip('/') or 'index.html')
           if local.is_file():
@@ -92,6 +97,32 @@ with sync_playwright() as pw:
  page.evaluate('AndroidMapHome.connection(true)')
  assert page.locator('#androidConnection').is_hidden()
  assert len(nav)==1 and page.evaluate('map===mapBefore&&SmartHooks.active()&&gpsWatch.length===1')
+ ctx.close()
+ # RC173 native permission handshake: simulated Activity response, not OS permission testing.
+ ctx,page,errors,nav,calls=setup(native=True)
+ page.wait_for_function('mapReady===true')
+ page.locator('#locate').click()
+ page.wait_for_function("$('locate').disabled")
+ from time import monotonic
+ deadline=monotonic()+10
+ while not page.permission_requests and monotonic()<deadline:page.wait_for_timeout(50)
+ assert len(page.permission_requests)==1
+ token=page.permission_requests[0]
+ page.evaluate(f'AndroidMapHome.locationPermissionResult({token-1},true)')
+ assert page.locator('#locate').is_disabled() and page.evaluate('gpsOneShots.length===0')
+ page.evaluate(f"AndroidMapHome.locationPermissionResult({token},false,'Fixture permission denied')")
+ assert page.locator('#locate').is_enabled() and 'Fixture permission denied' in page.locator('#androidLocationNotice').inner_text()
+ page.locator('#locate').click()
+ deadline=monotonic()+10
+ while len(page.permission_requests)<2 and monotonic()<deadline:page.wait_for_timeout(50)
+ assert len(page.permission_requests)==2
+ token=page.permission_requests[-1]
+ page.evaluate(f'AndroidMapHome.locationPermissionResult({token},true)')
+ page.wait_for_function('gpsOneShots.length===1')
+ page.evaluate("gpsOneShots[0][0]({timestamp:Date.now(),coords:{longitude:101.71,latitude:3.1,accuracy:9}})")
+ page.wait_for_function("$('from').value==='My location'")
+ assert 'Location found' in page.locator('#androidLocationNotice').inner_text()
+ assert len(nav)==1 and not errors,errors
  ctx.close()
  # Simulate active walking guidance with an available hidden-engine callback as a worst case.
  ctx,page,errors,nav,calls=setup()

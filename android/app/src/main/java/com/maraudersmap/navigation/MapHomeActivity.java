@@ -32,6 +32,7 @@ public final class MapHomeActivity extends Activity {
     private String geoOrigin;
     private boolean foreground, locationRequestPending, locatePending, imeVisible;
     private boolean locationAsked;
+    private long locateToken=-1;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         // Edge-to-edge on Android 15+ still requires real layout insets. Pad a parent,
@@ -58,7 +59,7 @@ public final class MapHomeActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(root);root.requestApplyInsets();
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setGeolocationEnabled(true);
-        s.setUserAgentString(s.getUserAgentString()+" MaraudersMapAndroid/172");
+        s.setUserAgentString(s.getUserAgentString()+" MaraudersMapAndroid/173");
         locationAsked=getPreferences(MODE_PRIVATE).getBoolean("locationAsked",false);
         GeolocationPermissions.getInstance().clear("https://"+MapHomePolicy.HOST);
         GeolocationPermissions.getInstance().clear(MapHomePolicy.HOME);
@@ -79,8 +80,9 @@ public final class MapHomeActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 if(!r.isForMainFrame())return false;
                 String url=r.getUrl().toString();
-                if(MapHomePolicy.locationRequest(url)){
-                    if(foreground&&MapHomePolicy.homePage(v.getUrl()))requestLocate();
+                long token=MapHomePolicy.locationRequestToken(url);
+                if(token>=0){
+                    if(foreground&&MapHomePolicy.homePage(v.getUrl()))requestLocate(token);
                     return true;
                 }
                 if(MapHomePolicy.homePage(url))return false;
@@ -122,9 +124,9 @@ public final class MapHomeActivity extends Activity {
           .setPositiveButton("Open settings",(d,w)->{try{Intent i=new Intent(action);if(data!=null)i.setData(data);startActivity(i);}catch(RuntimeException ignored){}}).show();
     }
     private void sendLocate(boolean allowed,String message){
-        locatePending=false;
+        long token=locateToken;locateToken=-1;locatePending=false;
         if(web!=null&&MapHomePolicy.homePage(web.getUrl())&&!isFinishing())
-            web.evaluateJavascript("window.AndroidMapHome?.locationPermissionResult("+allowed+","+org.json.JSONObject.quote(message)+");",null);
+            web.evaluateJavascript("window.AndroidMapHome?.locationPermissionResult("+token+","+allowed+","+org.json.JSONObject.quote(message)+");",null);
     }
     private void completeLocate(){
         if(!locatePending||!foreground||isFinishing())return;
@@ -139,11 +141,17 @@ public final class MapHomeActivity extends Activity {
             settingsPrompt("Turn on location","Enable your phone’s location service for GPS navigation.",android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS,null);
             return;
         }
-        sendLocate(true,"");
+        // The user explicitly requested GPS and Android granted location access.
+        // Clear stale WebView decisions, then grant only the bundled application's origin.
+        GeolocationPermissions permissions=GeolocationPermissions.getInstance();
+        permissions.clear("https://"+MapHomePolicy.HOST);
+        permissions.allow("https://"+MapHomePolicy.HOST);
+        boolean precise=checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+        sendLocate(true,precise?"":"Approximate location allowed. Precise location may be needed for navigation.");
     }
-    private void requestLocate(){
-        if(locatePending)return;
-        locatePending=true;
+    private void requestLocate(long token){
+        locateToken=token;locatePending=true;
+        if(locationRequestPending)return;
         if(hasLocation()){completeLocate();return;}
         if(locationAsked&&!shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)&&!locationRequestPending){completeLocate();return;}
         requestLocationPermission();
@@ -165,7 +173,7 @@ public final class MapHomeActivity extends Activity {
         @Override public void onLost(Network n){runOnUiThread(()->{if(network==this)reportConnection();});}
     };try{cm.registerDefaultNetworkCallback(network);}catch(RuntimeException e){network=null;}}
     private void unwatch(){ConnectivityManager cm=getSystemService(ConnectivityManager.class);ConnectivityManager.NetworkCallback n=network;network=null;if(cm!=null&&n!=null)try{cm.unregisterNetworkCallback(n);}catch(RuntimeException ignored){}}
-    @Override protected void onResume(){super.onResume();foreground=true;if(web!=null){web.onResume();web.evaluateJavascript("window.AndroidMapHome?.resume();",null);}watch();reportConnection();reportKeyboard();if(locatePending&&!locationRequestPending)completeLocate();}
+    @Override protected void onResume(){super.onResume();foreground=true;if(!hasLocation()){GeolocationPermissions.getInstance().clear("https://"+MapHomePolicy.HOST);GeolocationPermissions.getInstance().clear(MapHomePolicy.HOME);}if(web!=null){web.onResume();web.evaluateJavascript("window.AndroidMapHome?.resume();",null);}watch();reportConnection();reportKeyboard();if(locatePending&&!locationRequestPending)completeLocate();}
     @Override protected void onPause(){foreground=false;unwatch();if(web!=null){web.evaluateJavascript("window.AndroidMapHome?.pause();",null);web.onPause();}super.onPause();}
     @Override public void onBackPressed(){if(web==null)return;web.evaluateJavascript("(function(){var d=document.getElementById('settingsDialog');if(d&&d.open){d.close();return true;}return false;})()",closed->{if(!"true".equals(closed)&&!isFinishing())new AlertDialog.Builder(this).setTitle("Close map?").setMessage("Stop safely before leaving. Current GPS guidance will end.").setNegativeButton("Stay",null).setPositiveButton("Close",(d,w)->finish()).show();});}
     @Override protected void onDestroy(){unwatch();finishGeo(false);if(web!=null){web.stopLoading();web.destroy();web=null;}super.onDestroy();}

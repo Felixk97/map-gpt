@@ -15,8 +15,8 @@ class ApkVerifier(unittest.TestCase):
             write(corrupt=True);self.assertRaisesRegex(ValueError,'checksum',v['verify_workspace'],apk,workspace)
             write(extra=True);self.assertRaisesRegex(ValueError,'file list',v['verify_workspace'],apk,workspace)
     def test_badging(self):
-        good="package: name='com.maraudersmap.navigation' versionCode='172' versionName='1.0 RC172'\nsdkVersion:'26'\ntargetSdkVersion:'35'\nlaunchable-activity: name='com.maraudersmap.navigation.MapHomeActivity' icon='res/mipmap/ic_launcher.xml'\napplication-icon-160:'res/mipmap/ic_launcher.xml'\napplication-debuggable"
-        v['verify_badging'](good,172,'1.0 RC172')
-        for bad in (good.replace('172','171'),good.replace('35','34'),good.replace('MapHomeActivity','Other'),good.replace('application-debuggable',''),good.replace('application-icon-160:','missing-icon-160:'),good+"\nuses-permission: name='android.permission.ACCESS_BACKGROUND_LOCATION'"):
-            self.assertRaises(ValueError,v['verify_badging'],bad,172,'1.0 RC172')
+        good="package: name='com.maraudersmap.navigation' versionCode='173' versionName='1.0 RC173'\nsdkVersion:'26'\ntargetSdkVersion:'35'\nlaunchable-activity: name='com.maraudersmap.navigation.MapHomeActivity' icon='res/mipmap/ic_launcher.xml'\napplication-icon-160:'res/mipmap/ic_launcher.xml'\napplication-debuggable"
+        v['verify_badging'](good,173,'1.0 RC173')
+        for bad in (good.replace('173','172'),good.replace('35','34'),good.replace('MapHomeActivity','Other'),good.replace('application-debuggable',''),good.replace('application-icon-160:','missing-icon-160:'),good+"\nuses-permission: name='android.permission.ACCESS_BACKGROUND_LOCATION'"):
+            self.assertRaises(ValueError,v['verify_badging'],bad,173,'1.0 RC173')
 if __name__=='__main__':unittest.main()

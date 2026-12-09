@@ -16,7 +16,13 @@ final class MapHomePolicy {
         }catch(IllegalArgumentException e){return null;}
     }
     static boolean locationOrigin(String value){return ("https://"+HOST).equals(value)||HOME.equals(value);}
-    static boolean locationRequest(String value){return (HOME+"__android_location_permission").equals(value);}
+    static long locationRequestToken(String value){
+        String prefix=HOME+"__android_location_permission?request=";
+        if(value==null||!value.startsWith(prefix))return -1;
+        String suffix=value.substring(prefix.length());
+        if(!suffix.matches("[1-9][0-9]{0,14}"))return -1;
+        try{return Long.parseLong(suffix);}catch(NumberFormatException e){return -1;}
+    }
     static boolean homePage(String value){return "index.html".equals(localFile(value));}
     static boolean manualOffline(String value){
         try{URI u=URI.create(value);return HOST.equals(u.getHost())&&u.getPath()!=null&&(u.getPath().matches("/offline(?:-[a-z]+)?\\.html")||"/amap-preview.html".equals(u.getPath()));}catch(RuntimeException e){return false;}
