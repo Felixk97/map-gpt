@@ -9,10 +9,65 @@ function transition(previous,next,{ready=false,active=false,route=false,failed=f
  if(typeof next!=='boolean'||previous===next)return {changed:false,reload:false};
  return {changed:true,reload:previous===false&&next&&failed&&!ready&&!active&&!route};
 }
+// A bounded foreground fix with immediate lifecycle cancellation, even when the
+// GPS provider produces no further callbacks. Never start overlapping watches.
+function acquireAccurateFix({geo,current,validate,onRetry=()=>{},clock=globalThis}){
+ let ended=false,retrying=false,watchId=null,deadline=null,guard=null,resolve,reject;
+ const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
+ const cancel=()=>finish('Location request cancelled. Tap GPS again.');
+ function finish(error,value){
+  if(ended)return;ended=true;
+  clock.clearTimeout(deadline);clock.clearInterval(guard);
+  if(watchId!==null){try{geo.clearWatch(watchId);}catch{}watchId=null;}
+  error?reject(Error(error)):resolve(value);
+ }
+ function check(){if(ended)return false;if(!current()){cancel();return false;}return true;}
+ function retry(){
+  if(retrying||!check())return;
+  retrying=true;onRetry();
+  try{
+   const id=geo.watchPosition(p=>{if(!check())return;const f=validate(p);if(f)finish(null,f);},e=>{
+    if(check()&&e?.code===1)finish('Location permission denied. Check Android app permissions.');
+   },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+   if(ended){try{geo.clearWatch(id);}catch{}}else watchId=id;
+  }catch{finish('GPS unavailable. Check location services and try again.');}
+ }
+ if(!geo||!current()){finish('GPS unavailable right now. Tap Locate again.');return {promise,cancel};}
+ deadline=clock.setTimeout(()=>{if(check())finish('Could not obtain accurate GPS. Move outdoors and tap GPS again.');},24000);
+ guard=clock.setInterval(check,250);
+ // The JS watchdog also recovers from a WebView that never delivers a timeout.
+ const firstDeadline=clock.setTimeout(()=>{if(check())retry();},8000);
+ const clean=()=>clock.clearTimeout(firstDeadline);
+ promise.then(clean,clean);
+ try{geo.getCurrentPosition(p=>{
+  if(retrying||!check())return;
+  const f=validate(p);if(f)finish(null,f);else retry();
+ },e=>{
+  if(retrying||!check())return;
+  if(e?.code===1)finish('Location permission denied. Check Android app permissions.');else retry();
+ },{enableHighAccuracy:true,maximumAge:0,timeout:8000});}catch{retry();}
+ return {promise,cancel};
+}
+// Route results may arrive in several waves (loading, final, alternative).
+// A deliberate gesture overrides automatic presentation for that journey only.
+function createResultPresentation(){
+ let epoch=null,kind=null,revision=0,manualSheet=false,manualScroll=false;
+ function same(e,k){return e===epoch&&k===kind;}
+ return {
+  present(e,k){
+   if(!same(e,k)){epoch=e;kind=k;manualSheet=false;manualScroll=false;}
+   const token=++revision;
+   return {token,expand:!manualSheet,scroll:!manualSheet&&!manualScroll};
+  },
+  manual(e,type){if(e!==epoch)return;if(type==='sheet')manualSheet=true;manualScroll=true;revision++;},
+  valid(token,e,k){return token===revision&&same(e,k);}
+ };
+}
 function mount(w){
  let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=false,confirmed=false,permissionDenied=false,permissionPending=false,keyboardVisible=false,permissionToken=0,permissionTimer=null,permissionSnapshot=null;
- const native=/MaraudersMapAndroid\/174\b/.test(w.navigator.userAgent||'');
- let locateAttempt=null;
+ const native=/MaraudersMapAndroid\/177\b/.test(w.navigator.userAgent||'');
+ let locateAttempt=null,deferredLocate=null,deferredLocateTimer=null;
+ const resultPresentation=createResultPresentation();
  const d=w.document,$=id=>d.getElementById(id),active=()=>!!w.SmartHooks?.active?.();
  const route=()=>{try{return typeof offlineHandoffSource!=='undefined'&&!!offlineHandoffSource?.button?.isConnected}catch{return false}};
  const ready=()=>{try{return typeof mapReady!=='undefined'&&mapReady}catch{return false}};
@@ -45,18 +100,21 @@ function mount(w){
  function clearMarker(){try{w.__androidGpsMarker?.remove();}catch{}w.__androidGpsMarker=null;const info=$('status');if(info?.textContent===staleNotice)info.textContent='';}
  function stop(){gpsEpoch++;confirmed=false;if(watch!==null){w.navigator.geolocation?.clearWatch(watch);watch=null;}clearInterval(timer);timer=null;clearMarker();}
  function live(epoch){return epoch===gpsEpoch&&!paused&&!d.hidden&&!active()&&!online();}
- function renderFreshFix(){if(watch===null||paused||d.hidden||online()||active()||!ready()||!hasFreshFix())return;try{if(!w.__androidGpsMarker)w.__androidGpsMarker=new w.maplibregl.Marker({color:'#1769ef'}).setLngLat(last.coord).addTo(map);else w.__androidGpsMarker.setLngLat(last.coord);const marker=w.__androidGpsMarker.getElement();marker.classList.remove('android-gps-stale');marker.setAttribute('aria-label','Current GPS location');marker.title='Current GPS location';if(recenter){recenter=false;map.easeTo({center:last.coord,duration:250});}}catch{}}
+ function renderFreshFix(){if(watch===null||paused||d.hidden||online()||active()||!ready()||!hasFreshFix())return;try{if(!w.__androidGpsMarker)w.__androidGpsMarker=new w.maplibregl.Marker({color:'#1769ef'}).setLngLat(last.coord).addTo(map);else w.__androidGpsMarker.setLngLat(last.coord);const marker=w.__androidGpsMarker.getElement();marker.classList.remove('android-gps-stale');marker.setAttribute('aria-label','Current GPS location');marker.title='Current GPS location';if(recenter){recenter=false;map.easeTo({center:last.coord,duration:250});return true;}}catch{}}
+ function locateOffline(){recenter=true;start();if(renderFreshFix())gpsNotice('GPS location found · ±'+Math.round(last.accuracy)+' m');report();}
+ function expireLocate(filter,now=Date.now()){if(confirmed&&last&&now-last.time>15000){filter?.lost();showLastKnown();}}
  function start(){if(paused||d.hidden||active()||watch!==null||!asked||permissionPending||permissionDenied||online()||!w.navigator.geolocation)return;
  const epoch=++gpsEpoch,filter=w.GPSRecovery?.create();watch=w.navigator.geolocation.watchPosition(p=>{
    if(!live(epoch))return;
+   const now=Date.now();expireLocate(filter,now);
    if(last&&Number.isFinite(p?.timestamp)&&p.timestamp<=last.time)return;
-   const v=fix(p);if(!v){filter?.lost();showLastKnown();report();return;}
-   const r=filter?.update({...v,accuracy:v.accuracy},Date.now());if(r&&r.state!=='ready'){showLastKnown();report();return;}
+   const v=fix(p,now);if(!v){filter?.lost();showLastKnown();report();return;}
+   const r=filter?.update({...v,accuracy:v.accuracy},now);if(r&&r.state!=='ready'){showLastKnown();report();return;}
    last={...v,coord:r?.coord||v.coord};confirmed=true;report();const info=$('status');if(info&&(info.textContent===permissionNotice||info.textContent===staleNotice))info.textContent='GPS location found · ±'+Math.round(last.accuracy)+' m';
-   renderFreshFix();
- },err=>{if(!live(epoch))return;if(err?.code===1){permissionDenied=true;stop();report();const info=$('status');if(ready()&&info)info.textContent=permissionNotice;return;}filter?.lost();showLastKnown();report();},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
- timer=setInterval(()=>{if(!live(epoch))stop();else if(last&&Date.now()-last.time>15000)showLastKnown();report();},1000);}
- function update(){status();const box=$('androidGpsFallback');if(box)box.hidden=online()||ready();if(!online()&&!ready()){$('mapAvailabilityTitle').textContent='Map unavailable without internet';$('mapAvailabilityText').textContent='GPS still works. Missing map tiles and new routes need internet.';}if(online()||active())stop();else{start();if(!w.__androidGpsMarker)renderFreshFix();}report();}
+   if(renderFreshFix())gpsNotice('GPS location found · ±'+Math.round(last.accuracy)+' m');
+ },err=>{if(!live(epoch))return;if(err?.code===1){permissionDenied=true;asked=false;stop();gpsNotice(permissionNotice,9000);report();const info=$('status');if(ready()&&info)info.textContent=permissionNotice;return;}filter?.lost();showLastKnown();report();},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+ timer=setInterval(()=>{if(!live(epoch))stop();else expireLocate(filter);report();},1000);}
+ function update(){status();const box=$('androidGpsFallback');if(box)box.hidden=online()||ready();if(!online()&&!ready()){$('mapAvailabilityTitle').textContent='Map unavailable without internet';$('mapAvailabilityText').textContent='GPS still works. Missing map tiles and new routes need internet.';}if(online()||active())stop();else{start();if(!w.__androidGpsMarker)renderFreshFix();}report();continueDeferredLocate();}
  function connection(value){
  const r=transition(connected,value,{ready:ready(),active:active(),route:route(),failed:failed()});
  if(!r.changed)return;if(!value)cancelLocateFix();connected=value;
@@ -79,49 +137,25 @@ function mount(w){
  function acquireLocateFix(){
   if(!native)return null;
   cancelLocateFix();
-  return new Promise((resolve,reject)=>{
-   const geo=w.navigator.geolocation;
-   if(!geo||paused||d.hidden||active()||!online()){reject(Error('GPS unavailable right now. Tap Locate again.'));return;}
-   let ended=false,retrying=false,watchId=null,deadline=null;
-   const snapshot=locateSnapshot();
-   const current=()=>!paused&&!d.hidden&&!active()&&online()&&permissionCurrent(snapshot);
-   const finish=(error,value)=>{
-    if(ended)return;ended=true;clearTimeout(deadline);
-    if(watchId!==null)geo.clearWatch(watchId);
-    if(locateAttempt===attempt)locateAttempt=null;
-    error?reject(Error(error)):resolve(value);
-   };
-   const attempt={cancel:()=>finish('Location request cancelled. Tap GPS again.')};
-   locateAttempt=attempt;
-   const good=p=>{const f=w.SmartTools?.freshFix(p);return f&&f.time<=Date.now()+2000?f:null;};
-   const retry=()=>{
-    if(ended||retrying)return;
-    if(!current()){attempt.cancel();return;}
-    retrying=true;gpsNotice('Improving GPS accuracy…',0);
-    try{
-     const id=geo.watchPosition(p=>{
-      if(ended)return;
-      if(!current()){attempt.cancel();return;}
-      const f=good(p);if(f)finish(null,f);
-     },e=>{if(!ended&&e?.code===1)finish('Location permission denied. Check Android app permissions.');},
-     {enableHighAccuracy:true,maximumAge:0,timeout:15000});
-     if(ended)geo.clearWatch(id);else watchId=id;
-    }catch{finish('GPS unavailable. Check location services and try again.');}
-   };
-   deadline=setTimeout(()=>finish('Could not obtain accurate GPS. Move outdoors and tap GPS again.'),24000);
-   try{geo.getCurrentPosition(p=>{
-    if(ended||retrying)return;
-    if(!current()){attempt.cancel();return;}
-    const f=good(p);if(f)finish(null,f);else retry();
-   },e=>{
-    if(ended||retrying)return;
-    if(e?.code===1)finish('Location permission denied. Check Android app permissions.');else retry();
-   },{enableHighAccuracy:true,maximumAge:0,timeout:8000});}
-   catch{retry();}
-  });
+  const snapshot=locateSnapshot();
+  const attempt=acquireAccurateFix({geo:w.navigator.geolocation,
+   current:()=>!paused&&!d.hidden&&!active()&&online()&&permissionCurrent(snapshot),
+   validate:p=>{const f=w.SmartTools?.freshFix(p);return f&&f.time<=Date.now()+2000?f:null;},
+   onRetry:()=>gpsNotice('Improving GPS accuracy…',0)});
+  locateAttempt=attempt;
+  const clear=()=>{if(locateAttempt===attempt)locateAttempt=null;};
+  attempt.promise.then(clear,clear);
+  return attempt.promise;
  }
  function locateSnapshot(){return {mode:activeMode,epoch:locationEpoch,route:routeEpoch,from:$('from').value,to:$('to').value};}
  function permissionCurrent(s){const n=locateSnapshot();return s&&Object.keys(n).every(k=>n[k]===s[k]);}
+ function clearDeferredLocate(){deferredLocate=null;clearTimeout(deferredLocateTimer);deferredLocateTimer=null;}
+ function continueDeferredLocate(){
+  if(!deferredLocate)return;
+  if(!online()||paused||d.hidden||active()||!permissionCurrent(deferredLocate)){clearDeferredLocate();return;}
+  if(!ready())return;
+  clearDeferredLocate();gpsNotice('Getting current location…',12000);locate();
+ }
  function clearPermissionRequest(){
   permissionPending=false;clearTimeout(permissionTimer);permissionTimer=null;
   $('locate').disabled=false;$('androidGpsStart').disabled=false;
@@ -135,17 +169,22 @@ function mount(w){
  function locationPermissionResult(token,ok,message=''){
   if(!permissionPending||token!==permissionToken)return;
   const snapshot=permissionSnapshot;clearPermissionRequest();permissionSnapshot=null;
-  if(!ok){permissionDenied=true;asked=false;const info=$('status');if(info)info.textContent=message||permissionNotice;const gps=$('androidGpsStatus');if(gps)gps.textContent=message||permissionNotice;gpsNotice(message||permissionNotice,9000);return;}
+  if(!ok){permissionDenied=true;asked=false;stop();const info=$('status');if(info)info.textContent=message||permissionNotice;const gps=$('androidGpsStatus');if(gps)gps.textContent=message||permissionNotice;gpsNotice(message||permissionNotice,9000);return;}
   permissionDenied=false;
   // Do not change the origin of a different journey after a permission dialog closes.
   if(active()||!permissionCurrent(snapshot)){asked=false;gpsNotice('Location enabled. Tap GPS again to use it for this journey.');return;}
   gpsNotice(message||'Getting current location…',12000);
-  if(!online()){recenter=true;start();report();}
+  if(!online())locateOffline();
   else if(ready())locate();
+  else if(!paused&&!d.hidden){
+   clearDeferredLocate();deferredLocate=snapshot;
+   gpsNotice('Location enabled. Waiting for the map…',12000);
+   deferredLocateTimer=setTimeout(()=>{const stillCurrent=deferredLocate&&permissionCurrent(deferredLocate)&&!paused&&!d.hidden&&!active()&&online();clearDeferredLocate();if(stillCurrent)gpsNotice('Map not ready. Tap GPS again when it opens.',8000);},12000);
+  }
  }
  function requestNativeLocation(e){
   e.preventDefault();e.stopImmediatePropagation();if(permissionPending||active())return;
-  cancelLocateFix();asked=true;permissionDenied=false;permissionPending=true;permissionSnapshot=locateSnapshot();
+  locationEpoch++;clearDeferredLocate();cancelLocateFix();asked=true;permissionDenied=false;permissionPending=true;permissionSnapshot=locateSnapshot();
   permissionToken=Math.max(Date.now(),permissionToken+1);
   $('locate').disabled=true;$('androidGpsStart').disabled=true;
   const info=$('status');if(info)info.textContent='Checking Android location permission…';
@@ -176,16 +215,54 @@ function mount(w){
  }
  function showRouteResults(out){
   if(!phone()||!out||!['routeResults','railRouteResults'].includes(out.id)||active())return false;
-  const a=app(),p=pane();if(searchField(d.activeElement))d.activeElement.blur();finishSearch();
+  const a=app(),p=pane(),epoch=routeEpoch,kind=out.id,decision=resultPresentation.present(epoch,kind);
+  if(!decision.expand)return true;
+  // Do not dismiss a keyboard that the user reopened while results were loading.
+  if(searchField(d.activeElement))return true;
+  finishSearch();
   a.classList.remove('map-expanded');a.style.removeProperty('--rc79-sheet');a.classList.add('details-expanded');
   const b=$('sheetSize');b.setAttribute('aria-pressed','true');b.setAttribute('aria-label','Show more map');b.querySelector('span').textContent='Show more map';
   $('mapViewBtn').textContent='Expand map';$('mapViewBtn').setAttribute('aria-expanded','false');
-  w.requestAnimationFrame(()=>{if(!out.isConnected||active()||!a.classList.contains('details-expanded')||!out.getClientRects().length)return;syncAndroidMapResize();const grip=$('sheetSize').getBoundingClientRect().height;p.scrollTop=Math.max(0,out.getBoundingClientRect().top-p.getBoundingClientRect().top+p.scrollTop-grip-8);if(mapReady&&lastFit)fitLines(...lastFit);});
+  w.requestAnimationFrame(()=>{
+   if(!resultPresentation.valid(decision.token,routeEpoch,kind)||!out.isConnected||active()||!a.classList.contains('details-expanded')||a.classList.contains('map-expanded')||searchField(d.activeElement)||!out.getClientRects().length)return;
+   syncAndroidMapResize();
+   if(decision.scroll){const grip=$('sheetSize').getBoundingClientRect().height;p.scrollTop=Math.max(0,out.getBoundingClientRect().top-p.getBoundingClientRect().top+p.scrollTop-grip-8);}
+   if(mapReady&&lastFit)fitLines(...lastFit);
+  });
   return true;
  }
+ function handleBack(){
+  const dialog=$('settingsDialog');if(dialog?.open){dialog.close();return true;}
+  if(active())return false;
+  const a=app();if(!a)return false;
+  if(searchField(d.activeElement)||a.classList.contains('android-search-focus')){
+   if(searchField(d.activeElement))d.activeElement.blur();
+   for(const id of ['fromSuggestions','toSuggestions'])$(id)?.classList.remove('show');
+   if(typeof closeAllAutocomplete==='function')closeAllAutocomplete();
+   finishSearch();return true;
+  }
+  if(a.classList.contains('map-expanded')||a.classList.contains('details-expanded')||a.style.getPropertyValue('--rc79-sheet')){
+   resultPresentation.manual(routeEpoch,'sheet');
+   a.classList.remove('map-expanded','details-expanded');a.style.removeProperty('--rc79-sheet');
+   const b=$('sheetSize');b.setAttribute('aria-pressed','false');b.setAttribute('aria-label','Expand journey details');b.querySelector('span').textContent='Expand journey details';
+   $('mapViewBtn').textContent='Expand map';$('mapViewBtn').setAttribute('aria-expanded','false');
+   // No route recalculation or GPS changes; just reveal the existing map and search panel.
+   w.requestAnimationFrame(()=>{if(typeof syncAndroidMapResize==='function')syncAndroidMapResize();});
+   return true;
+  }
+  return false;
+ }
  function init(){hideTools();$('settingsOpen')?.addEventListener('click',refreshStatus,true);$('androidMapCheck')?.addEventListener('toggle',refreshStatus);
- $('locate')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;if(!online()){e.preventDefault();e.stopImmediatePropagation();recenter=true;start();}},true);
- $('androidGpsStart')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;recenter=true;start();report();});
+ // Only genuine user gestures (not our own programmatic scroll) suspend auto presentation.
+ for(const id of ['sheetSize','mapViewBtn']){
+  $(id)?.addEventListener('pointerdown',()=>resultPresentation.manual(routeEpoch,'sheet'),true);
+  $(id)?.addEventListener('click',()=>resultPresentation.manual(routeEpoch,'sheet'),true);
+ }
+ pane()?.addEventListener('wheel',()=>resultPresentation.manual(routeEpoch,'scroll'),{passive:true});
+ pane()?.addEventListener('touchmove',()=>resultPresentation.manual(routeEpoch,'scroll'),{passive:true});
+ d.addEventListener('click',e=>{if(online()&&e.target.closest?.('#routeBtn,#railRouteBtn')&&searchField(d.activeElement)){d.activeElement.blur();finishSearch();}},true);
+ $('locate')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;if(!online()){e.preventDefault();e.stopImmediatePropagation();locateOffline();}},true);
+ $('androidGpsStart')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;locateOffline();});
  d.addEventListener('focusin',e=>{if(!searchField(e.target)||active()||(!phone()&&!native))return;const a=app();a.classList.add('android-search-focus');w.requestAnimationFrame(keepSearchVisible);});
  // Keep the search viewport stable between pointer-down and the suggestion click.
  d.addEventListener('pointerdown',e=>{if(e.target.closest?.('.suggestion[role="option"]')&&searchField(d.activeElement))e.preventDefault();},true);
@@ -194,11 +271,11 @@ function mount(w){
  w.visualViewport?.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
  w.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
  w.addEventListener('marauder-map-ready',update);w.addEventListener('marauder-map-failed',update);w.addEventListener('online',update);w.addEventListener('offline',update);
- d.addEventListener('visibilitychange',()=>{if(d.hidden){cancelLocateFix();stop();}else update();});
+ d.addEventListener('visibilitychange',()=>{if(d.hidden){clearDeferredLocate();cancelLocateFix();stop();}else update();});
  d.addEventListener('click',e=>{if(online()||!e.target.closest?.('#routeBtn,#railRouteBtn'))return;e.preventDefault();e.stopImmediatePropagation();const b=$('androidConnection');if(b)b.textContent='No internet · existing route retained; reconnect to calculate a new route';},true);
  const hideRouteTools=()=>{for(const e of d.querySelectorAll('#routeResults button,#railRouteResults button'))if(/^Save offline$|^Save journey for offline reference$|^Save to offline journey library$|^Open.*(?:Android|native).*navigation$/i.test(e.textContent.trim()))e.style.setProperty('display','none','important');};
  const observer=new MutationObserver(hideRouteTools);for(const id of ['routeResults','railRouteResults'])if($(id))observer.observe($(id),{childList:true,subtree:true});hideRouteTools();update();}
  if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',init,{once:true});else init();
- return {connection,keyboard,locationPermissionResult,showRouteResults,gpsNotice,acquireLocateFix,releaseLocateGPS(){cancelLocateFix();if(watch!==null){stop();report();}},pause(){paused=true;cancelLocateFix();clearTimeout(permissionTimer);stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;armPermissionTimer();w.dispatchEvent(new Event('marauder-android-resume'));update();}};
+ return {connection,keyboard,locationPermissionResult,showRouteResults,gpsNotice,acquireLocateFix,handleBack,releaseLocateGPS(){clearDeferredLocate();cancelLocateFix();if(watch!==null){stop();report();}},pause(){paused=true;clearDeferredLocate();cancelLocateFix();clearTimeout(permissionTimer);stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;armPermissionTimer();w.dispatchEvent(new Event('marauder-android-resume'));update();}};
 }
-return {fix,transition,mount};});
+return {fix,transition,acquireAccurateFix,createResultPresentation,mount};});

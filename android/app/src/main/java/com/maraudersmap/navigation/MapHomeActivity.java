@@ -59,7 +59,7 @@ public final class MapHomeActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(root);root.requestApplyInsets();
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setGeolocationEnabled(true);
-        s.setUserAgentString(s.getUserAgentString()+" MaraudersMapAndroid/174");
+        s.setUserAgentString(s.getUserAgentString()+" MaraudersMapAndroid/177");
         locationAsked=getPreferences(MODE_PRIVATE).getBoolean("locationAsked",false);
         GeolocationPermissions.getInstance().clear("https://"+MapHomePolicy.HOST);
         GeolocationPermissions.getInstance().clear(MapHomePolicy.HOME);
@@ -180,6 +180,6 @@ public final class MapHomeActivity extends Activity {
     private void unwatch(){ConnectivityManager cm=getSystemService(ConnectivityManager.class);ConnectivityManager.NetworkCallback n=network;network=null;if(cm!=null&&n!=null)try{cm.unregisterNetworkCallback(n);}catch(RuntimeException ignored){}}
     @Override protected void onResume(){super.onResume();foreground=true;if(!hasLocation()){GeolocationPermissions.getInstance().clear("https://"+MapHomePolicy.HOST);GeolocationPermissions.getInstance().clear(MapHomePolicy.HOME);}if(web!=null){web.onResume();web.evaluateJavascript("window.AndroidMapHome?.resume();",null);}watch();reportConnection();reportKeyboard();if(locatePending&&!locationRequestPending)completeLocate();}
     @Override protected void onPause(){foreground=false;unwatch();if(web!=null){web.evaluateJavascript("window.AndroidMapHome?.pause();",null);web.onPause();}super.onPause();}
-    @Override public void onBackPressed(){if(web==null)return;web.evaluateJavascript("(function(){var d=document.getElementById('settingsDialog');if(d&&d.open){d.close();return true;}return false;})()",closed->{if(!"true".equals(closed)&&!isFinishing())new AlertDialog.Builder(this).setTitle("Close map?").setMessage("Stop safely before leaving. Current GPS guidance will end.").setNegativeButton("Stay",null).setPositiveButton("Close",(d,w)->finish()).show();});}
+    @Override public void onBackPressed(){if(web==null)return;web.evaluateJavascript("(function(){var d=document.getElementById('settingsDialog');if(d&&d.open){d.close();return true;}return window.AndroidMapHome?.handleBack?.()===true;})()",closed->{if(!"true".equals(closed)&&!isFinishing())new AlertDialog.Builder(this).setTitle("Close map?").setMessage("Stop safely before leaving. Current GPS guidance will end.").setNegativeButton("Stay",null).setPositiveButton("Close",(d,w)->finish()).show();});}
     @Override protected void onDestroy(){unwatch();finishGeo(false);if(web!=null){web.stopLoading();web.destroy();web=null;}super.onDestroy();}
 }

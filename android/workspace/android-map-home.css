@@ -11,13 +11,15 @@
 
 /* RC172: the Android viewport is the usable area inside the native system bars. */
 @media (max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait){
-  .app:not(.nav-active):not(.map-expanded):not(.details-expanded){
+  .app:not(.nav-active):not(.map-expanded):not(.details-expanded):not(.android-search-focus){
     grid-template-rows:minmax(0,1fr) minmax(0,var(--rc79-sheet,30%))!important;
   }
-  .app:not(.nav-active).details-expanded:not(.map-expanded){
+  .app:not(.nav-active).details-expanded:not(.map-expanded):not(.android-search-focus){
     grid-template-rows:minmax(0,33fr) minmax(0,67fr)!important;
   }
-  .app:not(.nav-active).map-expanded{grid-template-rows:minmax(0,1fr) 0!important;}
+  .app:not(.nav-active).map-expanded:not(.android-search-focus){grid-template-rows:minmax(0,1fr) 0!important;}
+  /* The sidebar is the scroll container on phones. Do not trap gestures in the nested content. */
+  .app:not(.nav-active):not(.walk-fullscreen) .sidebar>.content{overflow:visible;overscroll-behavior:auto;}
   .app .sidebar>.brand{padding:4px 8px!important;margin-bottom:3px!important;gap:5px;}
   .app .sidebar>.brand h1{font-size:clamp(11px,3.4vw,16px);}
   .app .sidebar>.brand .btn{padding:5px;min-width:36px;min-height:36px;}
@@ -54,3 +56,30 @@
 
 #androidLocationNotice{position:absolute;top:100px;left:8px;right:8px;z-index:27;max-width:350px;margin:0;padding:8px 11px;border:1px solid #dbe4ef;border-radius:10px;background:#fff;color:#263b54;box-shadow:0 2px 12px #15223a22;font:12px/1.4 system-ui;pointer-events:none;overflow-wrap:anywhere}
 #androidLocationNotice[hidden],.app.nav-active #androidLocationNotice,.app.android-search-focus #androidLocationNotice{display:none!important}
+
+/* Give the offline notice room above the phone map instead of covering its top controls.
+   While editing text, keep the existing visual-viewport sizing for the keyboard. */
+@media (max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+  body:has(>#androidConnection:not([hidden])):not(:has(>.app.android-search-focus)){
+    display:flex;flex-direction:column;height:100dvh;
+  }
+  body:has(>#androidConnection:not([hidden])):not(:has(>.app.android-search-focus))>#androidConnection{
+    position:relative;inset:auto;flex:none;margin:4px 8px 0;
+  }
+  body:has(>#androidConnection:not([hidden])):not(:has(>.app.android-search-focus))>.app{
+    flex:1 1 0;height:auto!important;min-height:0!important;
+  }
+  body:has(>#androidConnection:not([hidden])):not(:has(>.app.android-search-focus))>.app.map-blocked>.map-wrap{
+    height:100%!important;
+  }
+}
+
+/* RC177: give keyboard suggestions their own visible space in the search sheet. */
+.app.android-search-focus:not(.nav-active) .autocomplete-wrap .suggestions.show{
+  position:relative;inset:auto;max-height:min(180px,40dvh);overflow-y:auto;overscroll-behavior-y:contain;
+  box-shadow:none;margin-top:2px;border-radius:10px;
+}
+.app.android-search-focus:not(.nav-active) .suggestion{min-height:44px;}
+@media(max-height:380px){
+ .app.android-search-focus:not(.nav-active){grid-template-rows:0 minmax(0,1fr)!important;}
+}

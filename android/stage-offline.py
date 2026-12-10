@@ -34,6 +34,17 @@ def stage_home(dest):
     # The offline GPS watcher owns Locate after a disconnect. Discard any preceding
     # online one-shot response, including one that arrives after reconnecting.
     patch(page,'let locationEpoch=0;', "let locationEpoch=0;window.addEventListener('offline',()=>locationEpoch++);")
+    # Do not direct Android users into the manually downloaded map UI.
+    patch(page,"No nearby saved matches. Open a downloaded map to search all its sections.","No nearby saved matches. Reconnect to search for more places.")
+    # On Android the weather panel must not promise a request when the map is offline.
+    patch(page,"async function loadWeather(force=false){", """function showAndroidWeatherOffline(){
+ wxPillText.textContent='☁ Weather offline';
+ const content=$('weatherContent');
+ if(!content.querySelector('.weather-cards'))content.textContent='No forecast available offline. Reconnect to check local weather.';
+}
+async function loadWeather(force=false){""")
+    patch(page,"if(navigator.onLine===false){wxPillText.textContent='☁ Weather offline';return;}", "if(navigator.onLine===false){showAndroidWeatherOffline();return;}")
+    patch(page,"clearTimeout(wxRetry);wxPillText.textContent='☁ Weather offline';});", "clearTimeout(wxRetry);showAndroidWeatherOffline();});")
     # Browser HTTP caching follows provider headers. Give the renderer a brief
     # opportunity to draw usable cached data, but never claim coverage on a blank frame.
     patch(page,"if(navigator.onLine===false)fail('Internet connection lost');", "")
@@ -112,9 +123,30 @@ def stage_home(dest):
     patch(page,"userPos=[p.coords.longitude,p.coords.latitude];addMarker(userPos,'#1aaf72','Your location');resolve({name:'Current location',coord:userPos});", "resolve({name:'Current location',coord:[p.coords.longitude,p.coords.latitude]});")
     patch(page,"myLocBtn.onclick=async()=>{try{myLocBtn.disabled=true;const current=await getCurrentWalkingOrigin();$('from').value='My location';fromCoord=current.coord;await standaloneWalk(current,d,walkProfile,wheelRestrictions,avoidWalkPoints,null,comfortPreference);}catch(err){status(err.message||'Location unavailable')}finally{myLocBtn.disabled=false}};",
           "myLocBtn.onclick=async()=>{if(!allowAndroidRoutePlanning())return;if(window.SmartHooks?.active?.())return status('Stop guidance safely before changing the route origin.');const id=++locationEpoch,fromText=$('from').value,toText=$('to').value;const currentPreview=()=>id===locationEpoch&&navigator.onLine!==false&&valid(t)&&myLocBtn.isConnected&&!window.SmartHooks?.active?.()&&$('from').value===fromText&&$('to').value===toText;try{myLocBtn.disabled=true;const current=await getCurrentWalkingOrigin();if(!currentPreview())return;userPos=current.coord;if(mapReady)addMarker(userPos,'#1aaf72','Your location');$('from').value='My location';fromCoord=current.coord;await standaloneWalk(current,d,walkProfile,wheelRestrictions,avoidWalkPoints,null,comfortPreference);}catch(err){if(currentPreview())status(err.message||'Location unavailable')}finally{myLocBtn.disabled=false}};")
+    # A visible transit option can still be filling in optional mapped walking links.
+    # Cancel pre-disconnect work, including replies delivered after a fast reconnect.
+    patch(page,"async function hydrateTransitWalks(j,onupdate=()=>{}){let tasks=", """const androidTransitHydrations=new Set();
+window.addEventListener('offline',()=>{if(navigator.onLine===false)for(const job of androidTransitHydrations)job.abort('connection-lost');});
+async function hydrateTransitWalks(j,onupdate=()=>{},{refresh=false,current=()=>true}={}){const controller=new AbortController(),signal=controller.signal;
+ if(navigator.onLine===false)controller.abort('offline');else androidTransitHydrations.add(controller);
+ const deadline=setTimeout(()=>controller.abort('timeout'),12000);
+ try{let tasks=""")
+    patch(page,"if(!['walk','transfer'].includes(leg.kind)||leg.routeGeometry||!leg.coords?.[0]||!leg.coords?.[1])return;", "if(signal.aborted||!['walk','transfer'].includes(leg.kind)||(!refresh&&leg.routeGeometry)||!leg.coords?.[0]||!leg.coords?.[1])return;")
+    patch(page,"wheelRestrictions:j.wheelRestrictions}),signal:AbortSignal.timeout(12000)});let x=await r.json();if(!r.ok", "wheelRestrictions:j.wheelRestrictions}),signal});let x=await r.json();if(signal.aborted||navigator.onLine===false||!current()||!r.ok")
+    patch(page,"await Promise.all([...tasks,loadOSMRail(),loadPreparedShapes()]);projectTransitFeatures(j);onupdate();return j}", "await Promise.all([...tasks,loadOSMRail(),loadPreparedShapes()]);projectTransitFeatures(j);onupdate();return j;}finally{clearTimeout(deadline);androidTransitHydrations.delete(controller);}}")
+    # Keep last mapped paths visible while explicitly looking for replacements.
+    patch(page,"btn.disabled=true;try{for(let l of j.legs)if(['walk','transfer'].includes(l.kind)){delete l.routeGeometry;delete l.walkSteps;delete l.routedDistance;delete l.routedMinutes;delete l.routedViaAccess;}await hydrateTransitWalks(j);if(!btn.isConnected||activeMode!=='rail')return;",
+          "btn.disabled=true;try{const current=()=>btn.isConnected&&activeMode==='rail';await hydrateTransitWalks(j,()=>{},{refresh:true,current});if(!current())return;")
     # In Android, retaining the current route in memory does not open or save to the legacy offline library.
     patch(page,"wrap.className='rc80-save-action';wrap.append(b);","wrap.className='rc80-save-action';wrap.hidden=true;wrap.style.setProperty('display','none','important');wrap.append(b);")
     patch(page,"(()=>{const n=document.getElementById('offlineHandoff');","(()=>{return;const n=document.getElementById('offlineHandoff');")
+    # Android passenger guide must not recommend a stair-only access point in step-free mode.
+    patch(home/'assets/transit-guide-ui.js',"let access=s.phase==='board'?C.accessChoice(l.boardingAccess,prevWalk?.coords?.[0]||l.stopCoords?.[0]):s.phase==='ride'?C.accessChoice(l.alightingAccess,nextWalk?.coords?.at(-1)||l.stopCoords?.at(-1)):walking&&upcoming?C.accessChoice(upcoming.boardingAccess,l.coords?.[0]||upcoming.stopCoords?.[0]):null;",
+          "const stepFree=session.journey.walkProfile==='wheelchair',chooseAccess=(list,ref,station)=>stepFree&&!station?null:C.accessChoice(list,ref,stepFree,stepFree?station:null);let access=s.phase==='board'?chooseAccess(l.boardingAccess,prevWalk?.coords?.[0]||l.stopCoords?.[0],l.stopCoords?.[0]):s.phase==='ride'?chooseAccess(l.alightingAccess,nextWalk?.coords?.at(-1)||l.stopCoords?.at(-1),l.stopCoords?.at(-1)):walking&&upcoming?chooseAccess(upcoming.boardingAccess,l.coords?.[0]||upcoming.stopCoords?.[0],upcoming.stopCoords?.[0]):null;")
+    patch(home/'assets/transit-guide-ui.js',"if(walking&&l.routedViaAccess&&l.accessPoint&&!l.recoveredFromExit)access=l.accessPoint;if(s.phase==='ride'&&nextWalk?.accessRole==='exit'&&nextWalk.accessPoint)access=nextWalk.accessPoint;",
+          "if(walking&&l.routedViaAccess&&l.accessPoint&&!l.recoveredFromExit&&(!stepFree||l.accessPoint.accessible===true))access=l.accessPoint;if(s.phase==='ride'&&nextWalk?.accessRole==='exit'&&nextWalk.accessPoint&&(!stepFree||nextWalk.accessPoint.accessible===true))access=nextWalk.accessPoint;")
+    patch(home/'assets/transit-guide-ui.js',"'Exact entrance/exit not published. Showing station/stop location only; follow local signs.'",
+          "stepFree?'Step-free entrance/exit not confirmed. Showing station/stop location only; check signs or ask staff.':'Exact entrance/exit not published. Showing station/stop location only; follow local signs.'")
     # Android map-first UI shows safe, plain status instead of raw renderer messages.
     patch(page,'<details class="tool-drawer"><summary>Map display</summary>','<details class="tool-drawer" id="androidMapCheck"><summary>Map status</summary><dl><dt>Connection</dt><dd id="androidCheckConnection">Checking</dd><dt>Map</dt><dd id="androidCheckMap">Opening</dd><dt>Route</dt><dd id="androidCheckRoute">No route loaded</dd><dt>GPS</dt><dd id="androidCheckGPS">Not running</dd></dl><p class="meta">Shown from this session only. Opening this status sends no requests.</p></details><details class="tool-drawer"><summary>Map display</summary>')
     patch(page,"'No usable online map was rendered. '+(mapErrorDetail?mapErrorDetail+' · ':'')+'Reconnect and retry the map.'","'No usable map was drawn. Check your connection and retry the map.'")
@@ -172,11 +204,14 @@ def stage_home(dest):
     patch(page,'<div class="map-wrap">','<div class="map-wrap"><p id="androidLocationNotice" role="status" aria-live="polite" hidden></p>')
     patch(page,"()=>reject(Error('Location unavailable — check browser permission or enter a starting point.'))","err=>reject(Error(err?.code===1?'Location permission denied. Check Android app permissions.':err?.code===3?'GPS timed out. Move to an open area and try again.':'GPS fix unavailable. Check location services or enter a starting point.'))")
     patch(page,"status('Location found · GPS ±'+Math.round(fix.accuracy)+' m');","status('Location found · GPS ±'+Math.round(fix.accuracy)+' m');window.AndroidMapHome?.gpsNotice('Location found · GPS ±'+Math.round(fix.accuracy)+' m');")
-    patch(page,"if(id===locationEpoch&&$('from').value===original&&activeMode===mode)status(e.message);","if(id===locationEpoch&&$('from').value===original&&activeMode===mode){status(e.message);window.AndroidMapHome?.gpsNotice(e.message,8000);}")
+    patch(page,"if(id===locationEpoch&&$('from').value===original&&activeMode===mode)status(e.message);","if(id===locationEpoch&&$('from').value===original&&$('to').value===originalTo&&routeEpoch===originalRoute&&activeMode===mode&&!window.SmartHooks?.active?.()){status(e.message);window.AndroidMapHome?.gpsNotice(e.message,8000);}")
     patch(page,"async function locate(){const id=++locationEpoch,original=$('from').value,mode=activeMode;","async function locate(){const id=++locationEpoch,original=$('from').value,mode=activeMode,originalTo=$('to').value,originalRoute=routeEpoch;")
     patch(page,"status('Getting your location…');try{const fix=await freshOrigin();","status('Getting your location…');try{const fix=await (window.AndroidMapHome?.acquireLocateFix?.()||freshOrigin());")
     patch(page,"if(id!==locationEpoch||$('from').value!==original||activeMode!==mode)return;userPos=fix.coord;","if(id!==locationEpoch||$('from').value!==original||$('to').value!==originalTo||routeEpoch!==originalRoute||activeMode!==mode||window.SmartHooks?.active?.())return;userPos=fix.coord;")
-    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC174').replace('1.0.0-rc.135','1.0.0-rc.174'))
+    # RC177: Locate is a recenter action when a route is already being planned or shown.
+    patch(page,"async function locate(){const id=++locationEpoch,","let androidLocateMarker=null;async function locate(){const id=++locationEpoch,")
+    patch(page,"userPos=fix.coord;fromCoord=userPos;selectedPlaces.from=null;$('from').value='My location';closeAllAutocomplete();if(mapReady){map.flyTo({center:userPos,zoom:15,pitch:map.getPitch()});addMarker(userPos,'#1aaf72','Your location');}status('Location found · GPS ±'+Math.round(fix.accuracy)+' m');window.AndroidMapHome?.gpsNotice('Location found · GPS ±'+Math.round(fix.accuracy)+' m');", "userPos=fix.coord;const retainRoute=!!(routeAbort||lastFit||driveRoutes.length||hasTransitJourney);if(!retainRoute){fromCoord=userPos;selectedPlaces.from=null;$('from').value='My location';closeAllAutocomplete();}if(mapReady){if(androidLocateMarker&&markers.includes(androidLocateMarker)){androidLocateMarker.remove();markers=markers.filter(m=>m!==androidLocateMarker);}map.flyTo({center:userPos,zoom:15,pitch:map.getPitch()});androidLocateMarker=addMarker(userPos,'#1aaf72','Your location');}const message='Location found · GPS ±'+Math.round(fix.accuracy)+' m'+(retainRoute?' · route retained':'');status(message);window.AndroidMapHome?.gpsNotice(message);")
+    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC177').replace('1.0.0-rc.135','1.0.0-rc.177'))
 
 def stage(out,allow_missing_vector=False):
     out=out.resolve(); allowed=(ROOT/'android/app/build').resolve()
