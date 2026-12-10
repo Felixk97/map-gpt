@@ -211,7 +211,7 @@ async function hydrateTransitWalks(j,onupdate=()=>{},{refresh=false,current=()=>
     # RC177: Locate is a recenter action when a route is already being planned or shown.
     patch(page,"async function locate(){const id=++locationEpoch,","let androidLocateMarker=null;async function locate(){const id=++locationEpoch,")
     patch(page,"userPos=fix.coord;fromCoord=userPos;selectedPlaces.from=null;$('from').value='My location';closeAllAutocomplete();if(mapReady){map.flyTo({center:userPos,zoom:15,pitch:map.getPitch()});addMarker(userPos,'#1aaf72','Your location');}status('Location found · GPS ±'+Math.round(fix.accuracy)+' m');window.AndroidMapHome?.gpsNotice('Location found · GPS ±'+Math.round(fix.accuracy)+' m');", "userPos=fix.coord;const retainRoute=!!(routeAbort||lastFit||driveRoutes.length||hasTransitJourney);if(!retainRoute){fromCoord=userPos;selectedPlaces.from=null;$('from').value='My location';closeAllAutocomplete();}if(mapReady){if(androidLocateMarker&&markers.includes(androidLocateMarker)){androidLocateMarker.remove();markers=markers.filter(m=>m!==androidLocateMarker);}map.flyTo({center:userPos,zoom:15,pitch:map.getPitch()});androidLocateMarker=addMarker(userPos,'#1aaf72','Your location');}const message='Location found · GPS ±'+Math.round(fix.accuracy)+' m'+(retainRoute?' · route retained':'');status(message);window.AndroidMapHome?.gpsNotice(message);")
-    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC177').replace('1.0.0-rc.135','1.0.0-rc.177'))
+    page.write_text(page.read_text().replace('1.0 RC135','1.0 RC178').replace('1.0.0-rc.135','1.0.0-rc.178'))
 
 def stage(out,allow_missing_vector=False):
     out=out.resolve(); allowed=(ROOT/'android/app/build').resolve()

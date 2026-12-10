@@ -15,7 +15,7 @@ style={'version':8,'sources':{'cached-fixture':{'type':'geojson','data':{'type':
 with sync_playwright() as pw:
  b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  def setup(cold=False,cached=True,reconnect_fixture=False,dpr=1,battery=False,defer_style=False,native=False):
-    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=dpr,service_workers='block',**({'user_agent':'Android MaraudersMapAndroid/177'} if native else {}));page=ctx.new_page();page.set_default_timeout(11000);errors=[];mainnav=[];route_calls=[];style_requests=0
+    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=dpr,service_workers='block',**({'user_agent':'Android MaraudersMapAndroid/178'} if native else {}));page=ctx.new_page();page.set_default_timeout(11000);errors=[];mainnav=[];route_calls=[];style_requests=0
     page.style_attempts=[]
     page.rescue_attempts=[]
     page.pending_style=[]

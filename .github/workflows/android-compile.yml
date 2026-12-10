@@ -79,6 +79,9 @@ jobs:
         run: |
           python3 android/stage-offline.py
           python3 android/tests/map-home-browser.py
+          python3 android/tests/locate-permission-render-browser.py
+          python3 android/tests/route-sheet-browser.py
+          python3 android/tests/locate-route-browser.py
       - name: Compile debug APK with placeholder key
         run: python3 android/build-release.py --compile-only
       - name: Verify debug APK identity and offline workspace
@@ -104,3 +107,51 @@ jobs:
           path: ${{ runner.temp }}/verified-map-apk/
           if-no-files-found: error
           retention-days: 14
+
+  launch-smoke:
+    name: Android API ${{ matrix.api }} installed APK startup
+    needs: compile-debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: marauders-map-debug-${{ github.run_id }}-${{ github.run_attempt }}
+          path: smoke-apk
+      - name: Verify same APK checksum
+        working-directory: smoke-apk
+        run: sha256sum -c SHA256SUMS
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch the exact debug APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash android/tests/android-launch-smoke.sh smoke-apk/marauders-map-debug.apk
+      - name: Upload startup diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-smoke-api-${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: smoke-logs/
+          if-no-files-found: warn
+          retention-days: 7

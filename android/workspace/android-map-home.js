@@ -65,7 +65,7 @@ function createResultPresentation(){
 }
 function mount(w){
  let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=false,confirmed=false,permissionDenied=false,permissionPending=false,keyboardVisible=false,permissionToken=0,permissionTimer=null,permissionSnapshot=null;
- const native=/MaraudersMapAndroid\/177\b/.test(w.navigator.userAgent||'');
+ const native=/MaraudersMapAndroid\/178\b/.test(w.navigator.userAgent||'');
  let locateAttempt=null,deferredLocate=null,deferredLocateTimer=null;
  const resultPresentation=createResultPresentation();
  const d=w.document,$=id=>d.getElementById(id),active=()=>!!w.SmartHooks?.active?.();
