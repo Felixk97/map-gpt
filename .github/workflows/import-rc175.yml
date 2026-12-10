@@ -1,0 +1,141 @@
+name: RC175 import and Android verification
+on:
+  push:
+    branches: [zip-upload]
+    paths: ['marauders-map-rc175-import.zip']
+permissions:
+  contents: read
+concurrency:
+  group: rc175-source-import
+  cancel-in-progress: false
+env:
+  SOURCE_SHA: 69342aa30ec840b82e4913017c390599daf5a75a4099e78c3d1581a9027c1628
+  BASELINE: 8f2aa407ce601da7b8afdf852d359d9e37e27ec6
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Verify exact source archive and extract
+        run: |
+          set -euo pipefail
+          echo "$SOURCE_SHA  marauders-map-rc175-import.zip" | sha256sum -c -
+          python3 .github/import-map-zip.py marauders-map-rc175-import.zip "$RUNNER_TEMP/map-source"
+          grep -F "versionName '1.0 RC175'" "$RUNNER_TEMP/map-source/android/app/build.gradle"
+      - name: Android and public regression
+        working-directory: ${{ runner.temp }}/map-source
+        run: |
+          set -euo pipefail
+          python3 scripts/install-offline-maplibre.py
+          python3 android/self-test.py
+          node scripts/stage-public.js
+          node scripts/verify-public.js
+      - name: Install Chromium for staged map checks
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Staged map-home regression
+        working-directory: ${{ runner.temp }}/map-source
+        run: |
+          python3 android/stage-offline.py
+          python3 android/tests/map-home-browser.py
+          python3 android/tests/locate-permission-render-browser.py
+      - name: Compile and verify debug APK
+        working-directory: ${{ runner.temp }}/map-source
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -x "$sdk_root/build-tools/35.0.0/apksigner"
+          test -x "$sdk_root/build-tools/35.0.0/aapt"
+          export ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root"
+          python3 android/build-release.py --compile-only
+          python3 android/verify-debug-apk.py | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/rc175-apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/rc175-apk/marauders-map-debug.apk"
+          cd "$RUNNER_TEMP/rc175-apk"
+          sha256sum marauders-map-debug.apk > SHA256SUMS
+          printf '%s\n' 'Debug build only; dummy native AMap key. No physical-device or live navigation certification.' > README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marauders-map-rc175-debug-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rc175-apk/
+          if-no-files-found: error
+          retention-days: 14
+  import:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: upload
+      - uses: actions/checkout@v4
+        with:
+          ref: 8f2aa407ce601da7b8afdf852d359d9e37e27ec6
+          path: target
+      - name: Import validated archive into RC175 review branch
+        env:
+          IMPORT_BRANCH: development/rc175-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          echo "$SOURCE_SHA  upload/marauders-map-rc175-import.zip" | sha256sum -c -
+          python3 upload/.github/import-map-zip.py upload/marauders-map-rc175-import.zip "$RUNNER_TEMP/map-source"
+          cd target
+          test "$(git rev-parse HEAD)" = "$BASELINE"
+          git switch -c "$IMPORT_BRANCH"
+          python3 - "$RUNNER_TEMP/map-source" <<'PY'
+          import pathlib, shutil, subprocess, sys
+          source=pathlib.Path(sys.argv[1])
+          keep={'.gitignore','.env.example'}
+          for raw in subprocess.check_output(['git','ls-files','-z']).split(b'\0'):
+              if not raw: continue
+              path=pathlib.Path(raw.decode())
+              if path.as_posix() in keep or path.parts[0] in ('.github','imported-ci'): continue
+              if path.is_file(): path.unlink()
+          for file in source.rglob('*'):
+              if not file.is_file(): continue
+              path=file.relative_to(source)
+              if path.parts[0] in ('.github','imported-ci') or path.as_posix() in keep: continue
+              path.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copy2(file,path)
+          PY
+          # Extend the trusted baseline workflow rather than activating any uploaded workflow.
+          python3 - <<'PY'
+          import pathlib
+          workflow=pathlib.Path('.github/workflows/android-compile.yml')
+          source=workflow.read_text()
+          anchor='          python3 android/tests/map-home-browser.py\n'
+          assert source.count(anchor)==1
+          workflow.write_text(source.replace(anchor,anchor+'          python3 android/tests/locate-permission-render-browser.py\n'))
+          PY
+          git add -A
+          git add -f -- assets data scripts tests android
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Import and verify RC175 overnight source from RC174 baseline"
+          git push origin "HEAD:refs/heads/$IMPORT_BRANCH"
+          echo "Verified review branch: https://github.com/$GITHUB_REPOSITORY/tree/$IMPORT_BRANCH" >> "$GITHUB_STEP_SUMMARY"
