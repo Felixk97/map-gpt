@@ -2,7 +2,7 @@ name: RC177 import and Android verification
 on:
   push:
     branches: [zip-upload]
-    paths: ['marauders-map-rc177-import.zip']
+    paths: ['marauders-map-rc177-import.zip', '.github/workflows/import-rc177.yml']
 permissions:
   contents: read
 concurrency:
@@ -125,15 +125,8 @@ jobs:
               path.parent.mkdir(parents=True,exist_ok=True)
               shutil.copy2(file,path)
           PY
-          # Extend the trusted baseline workflow rather than activating any uploaded workflow.
-          python3 - <<'PY'
-          import pathlib
-          workflow=pathlib.Path('.github/workflows/android-compile.yml')
-          source=workflow.read_text()
-          anchor='          python3 android/tests/map-home-browser.py\n'
-          assert source.count(anchor)==1
-          workflow.write_text(source.replace(anchor,anchor+'          python3 android/tests/locate-permission-render-browser.py\n          python3 android/tests/route-sheet-browser.py\n          python3 android/tests/locate-route-browser.py\n'))
-          PY
+          # Preserve baseline workflow files: the import token cannot write workflow definitions.
+          git diff --exit-code -- .github
           git add -A
           git add -f -- assets data scripts tests android
           git config user.name "github-actions[bot]"
