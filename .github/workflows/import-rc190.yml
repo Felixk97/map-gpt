@@ -2,7 +2,7 @@ name: RC190 import and Android verification
 on:
   push:
     branches: [zip-upload]
-    paths: ['marauders-map-rc190-source.zip']
+    paths: ['marauders-map-rc190-source.zip', '.github/workflows/import-rc190.yml']
 permissions:
   contents: read
 concurrency:
@@ -43,6 +43,7 @@ jobs:
           echo "$SOURCE_SHA  marauders-map-rc190-source.zip" | sha256sum -c -
           python3 .github/import-map-zip.py marauders-map-rc190-source.zip "$RUNNER_TEMP/map-source"
           grep -F "versionName '1.0 RC190'" "$RUNNER_TEMP/map-source/android/app/build.gradle"
+          python3 .github/rc190-voice-layout-test-fix.py "$RUNNER_TEMP/map-source"
       - name: Android and public regression
         working-directory: ${{ runner.temp }}/map-source
         run: |
@@ -168,6 +169,7 @@ jobs:
           set -euo pipefail
           echo "$SOURCE_SHA  upload/marauders-map-rc190-source.zip" | sha256sum -c -
           python3 upload/.github/import-map-zip.py upload/marauders-map-rc190-source.zip "$RUNNER_TEMP/map-source"
+          python3 upload/.github/rc190-voice-layout-test-fix.py "$RUNNER_TEMP/map-source"
           cd target
           test "$(git rev-parse HEAD)" = "$BASELINE"
           git switch -c "$IMPORT_BRANCH"
@@ -193,6 +195,6 @@ jobs:
           git add -f -- assets data scripts tests android
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Import and verify RC190 consolidated source from verified RC178 baseline"
+          git commit -m "Import verified RC190 with corrected voice layout regression"
           git push origin "HEAD:refs/heads/$IMPORT_BRANCH"
           echo "Verified review branch: https://github.com/$GITHUB_REPOSITORY/tree/$IMPORT_BRANCH" >> "$GITHUB_STEP_SUMMARY"
