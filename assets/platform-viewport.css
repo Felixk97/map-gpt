@@ -1,0 +1,15 @@
+/* Browser/PWA only: native Android already accounts for system bars. */
+html.browser-viewport body{height:var(--browser-visible-height,100%);box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);overflow:hidden}
+html.browser-viewport body>.app{height:100%;min-height:0;min-width:0}
+@media (pointer:coarse), (hover:none){
+ html.browser-viewport input:not([type=checkbox]):not([type=radio]):not([type=range]),html.browser-viewport textarea,html.browser-viewport select{font-size:16px}
+ html.browser-viewport .app.browser-search-focus:not(.nav-active){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) minmax(0,4fr)!important}
+ html.browser-viewport .app.browser-search-focus:not(.nav-active) .map-wrap{grid-column:1;grid-row:1;min-height:0;height:auto}
+ html.browser-viewport .app.browser-search-focus:not(.nav-active) .sidebar{grid-column:1;grid-row:2;display:block;visibility:visible!important;min-height:0;overflow-y:auto;scroll-padding:8px}
+ html.browser-viewport .app.browser-search-focus:not(.nav-active) .sidebar>.brand,html.browser-viewport .app.browser-search-focus:not(.nav-active) .sheet-handle{display:none!important}
+ html.browser-viewport .app.browser-search-focus:not(.nav-active) .content{overflow:visible;max-height:none}
+ html.browser-viewport .app.browser-search-focus:not(.nav-active) .search{padding:8px}
+ html.browser-viewport .app.browser-search-focus:not(.nav-active) .map-controls,html.browser-viewport .app.browser-search-focus:not(.nav-active) .weather-wrap,html.browser-viewport .app.browser-search-focus:not(.nav-active) .map-view-btn{visibility:hidden}
+ html.browser-viewport .app.browser-search-focus:not(.nav-active) .suggestions:not(:empty){position:relative;inset:auto;max-height:clamp(64px,calc(var(--browser-visible-height,320px)*.30),180px);overflow-y:auto}
+ html.browser-viewport .app.browser-search-focus .suggestion{min-height:44px}
+}

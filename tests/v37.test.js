@@ -1,3 +1,17 @@
 const assert=require('node:assert/strict'),R=require('../assets/road-alerts'),L=require('../assets/lanes');
 const start=[101.7,3.1],end=[101.7,3.13],old={provider:'Mapbox',traffic:true,trafficCoverage:.9,tollStatus:'avoid',duration:1200,geometry:{coordinates:[start,[101.7,3.115],end]},legs:[{annotation:{duration:[300,900]}}]};
 const alt={...old,duration:600,geometry:{coordinates:[start,[101.71,3.115],end]}};let idx=L.index(old.geometry.coordinates);assert.equal(Math.round(R.remainingSeconds(old,idx,idx.offsets[1])),900);assert(R.alternative(old,idx,0,alt,start,L).saving>=180);assert.equal(R.alternative(old,idx,0,{...alt,tollStatus:'toll'},start,L),null);assert.equal(R.alternative(old,idx,0,{...alt,trafficCoverage:.1},start,L),null);assert.equal(R.alternative(old,idx,0,{...old,duration:600},start,L),null);assert.equal(R.alternative(old,idx,0,alt,[101.8,3.1],L),null);let alerts=R.alerts({...old,nawiraToll:{known:[{kind:'fixed',coord:[101.7,3.105],name:'Test plaza',rm:2.3}],unmatched:[{coord:[101.8,3.1]}]}},idx,L,[{coord:[101.7,3.11],label:'accident',road:'Test Road'},{coord:null,label:'closure'}]);assert.equal(alerts.length,2);assert.equal(alerts[0].detail,'Class 1 est. RM 2.30');assert.equal(R.ahead(alerts,600).length,1);assert.equal(R.ahead(alerts,1200).length,0);console.log('V37 route ETA, alternate filters, and ahead alert matching passed');
+const points=Array.from({length:30},(_,i)=>[101.7,3.1+i*.001]);
+const longOld={...old,duration:600,geometry:{coordinates:points},legs:[]};
+const longIdx=L.index(points);
+const longAlt={...longOld,duration:300};
+const candidateIdx=L.index(points);
+const interior=candidateIdx.offsets.filter(n=>n>100&&n<candidateIdx.total-100).length;
+const expectedChecks=Math.ceil(interior/Math.max(1,Math.floor(interior/20)));
+let oldLookups=0;
+const measured={...L,locate(point,index,...rest){if(index===longIdx)oldLookups++;return L.locate(point,index,...rest);}};
+assert.equal(R.alternative(longOld,longIdx,0,longAlt,start,measured),null);
+assert.equal(oldLookups,expectedChecks,'project each sample onto the old route only once');
+oldLookups=0;
+assert.deepEqual(R.alternative(old,longIdx,0,alt,start,measured),{saving:600,remaining:600});
+assert.equal(oldLookups,1,'short-circuit after the first distinct route segment');

@@ -1,0 +1,14 @@
+# RC190 — consolidated development release
+
+Baseline: exact RC189.1 source archive. Combines the planned RC189.2–189.4 work into a single whole-number release. No GitHub, Actions or Netlify activity performed.
+
+## Changes
+- Search: explicit Malaysian state/KL suffixes, location-aware primary-provider acceptance (unqualified distant hits trigger the existing secondary search), ambiguous distant matches require confirmation, category labels, no automatic acceptance of uncertain keyboard suggestions, and protections for route and waypoint geocoding. Web and Android use bounded successful-only 30-second in-memory caches. No recurring paid requests; a weak or distant result can invoke the existing secondary provider. Live coverage depends on providers and deployment.
+- Route comparisons: avoid labelling sub-minute slower routes as fastest due to rounding. Retain toll uncertainty and distance comparisons.
+- Navigation: compact preview action to avoid competing with weather, short mapped speed warning wording, hide junction while waiting for GPS progress, smooth heading changes across 360 degrees, damp abrupt map camera changes, and retain direct stop/SOS controls. Existing reroute, offline continuity, and reconnection handling retained.
+- Resource/lifecycle: deduplicate same-location weather fetches, suspend background weather requests and automatic weather during active navigation, refresh when guidance ends or visibility returns; reset browser viewport scheduling on page restoration. No measured battery or memory saving claimed.
+- Compatibility: keep Android minimum API 26 and production ARM ABIs unchanged. Add APK/device ABI preflight to distinguish incompatible test environment from startup failure. Local workflow template tests API 30/31/35; API 28 remains unverified and needs ARM-compatible test infrastructure. The importer preserves existing trusted workflows, so the next approved GitHub build must use the RC190 verification workflow separately.
+- Version: Android and web RC190, internal build 232, service-worker cache v236. Preserve historical release documents and existing source files rather than deleting potentially referenced code. Generated build output excluded from archive.
+
+## Verification performed locally
+602/602 Node tests, all 18 self-test stages, public build integrity (12 pages / 73 cache files / 224 references); RC190 locality/category/ambiguity/cache/heading fixture; RC189 search-quality and accuracy/label fixtures; six viewport simulations; eight compact junction/layout simulations; viewport isolation, native permission bridge, staged cycling/motorcycle session recovery and stale-origin replan checks. Browser tests use simulated providers, GPS and map adapters. No live provider calls, full MapLibre bundle, APK compilation, iOS WebKit or physical device checks performed. Android 9 is not certified by this release.

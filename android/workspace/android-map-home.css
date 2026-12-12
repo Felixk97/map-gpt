@@ -37,6 +37,29 @@
   }
   .app .map-controls .map-relief-message{right:0!important;top:calc(100% + 5px);bottom:auto!important;max-width:calc(100vw - 20px);width:180px;}
   .app:not(.nav-active) .map-view-btn{bottom:40px!important;}
+  /* On a rendered map, keep Expand below the rescue button and clear of compact attribution. */
+  .app:not(.nav-active):not(.map-starting):not(.map-blocked):not(.map-rescue-active) .map-view-btn{
+    bottom:8px!important;right:42px;
+  }
+  /* Keep a healthy driving preview's actions away from the map-tool row and the trip strip. */
+  .app:not(.nav-active):not(.map-starting):not(.map-blocked) .map-wrap:has(#laneOpen:not([hidden])) #laneOpen{
+    top:8px;left:auto;right:8px;max-width:90px;min-height:36px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .app:not(.nav-active):not(.map-starting):not(.map-blocked) .map-wrap:has(#laneOpen:not([hidden])) #weatherPill{
+    max-width:calc(100% - 100px);
+  }
+  .app:not(.nav-active):not(.map-starting):not(.map-blocked) .map-wrap:has(#laneOpen:not([hidden])) #mapViewBtn{
+    bottom:8px!important;
+  }
+  .app:not(.nav-active):not(.map-starting):not(.map-blocked) .map-wrap:has(#laneOpen:not([hidden])) #mapRescueOpen{
+    display:none!important;
+  }
+  @media (orientation:landscape) and (min-height:300px){
+    .app.details-expanded:not(.nav-active):not(.map-starting):not(.map-blocked):not(.android-search-focus):has(>.map-wrap #laneOpen:not([hidden])){
+      grid-template-rows:minmax(0,max(186px,33%)) minmax(0,1fr)!important;
+    }
+  }
   .app:not(.nav-active) .maplibregl-ctrl-attrib.maplibregl-compact{max-width:calc(100vw - 24px);}
 }
 
@@ -82,4 +105,29 @@
 .app.android-search-focus:not(.nav-active) .suggestion{min-height:44px;}
 @media(max-height:380px){
  .app.android-search-focus:not(.nav-active){grid-template-rows:0 minmax(0,1fr)!important;}
+}
+
+/* RC179: fit compact landscape and keyboard without obscuring warnings or touch targets. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+ .app:not(.nav-active):not(.android-search-focus):not(.map-expanded):not(.walk-fullscreen){grid-template-columns:minmax(0,1fr) minmax(250px,42%)!important;grid-template-rows:minmax(0,1fr)!important;}
+ .app:not(.nav-active):not(.android-search-focus):not(.map-expanded):not(.walk-fullscreen)>.map-wrap{grid-column:1;grid-row:1;height:auto!important;min-width:0;}
+ .app:not(.nav-active):not(.android-search-focus):not(.map-expanded):not(.walk-fullscreen)>.sidebar{grid-column:2;grid-row:1;min-width:0;overflow-y:auto;}
+ .app:not(.nav-active) .weather-wrap{top:6px!important;left:6px!important;max-width:calc(100% - 12px)!important;}
+ .app:not(.nav-active) .map-controls{top:44px!important;right:6px!important;max-width:calc(100% - 12px)!important;}
+}
+.app.android-search-focus .sidebar{overscroll-behavior:contain;}
+#lanePanel .nav-instruction{min-width:0;overflow-wrap:anywhere;}
+#lanePanel #laneStrip{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}
+#lanePanel #junctionView{max-width:100%;overflow:hidden;}
+#lanePanel #junctionView svg{max-width:100%;height:auto;max-height:clamp(80px,22dvh,180px);}
+#lanePanel #navSpeedWarning,#lanePanel #navLimitAhead{overflow-wrap:anywhere;font-weight:700;}
+@media (max-height:500px) and (orientation:landscape){
+ #lanePanel #junctionView svg{max-height:100px;}
+ #lanePanel .nav-top,#lanePanel .nav-bottom{max-width: min(46vw,360px);}
+}
+
+/* RC187: slightly tighter toolbar while retaining 44px touch targets. */
+@media (max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+ .app:not(.nav-active) .map-controls{width:279px!important;gap:3px!important;}
+ .app:not(.nav-active) .map-controls button,.app .map-controls .map-relief-feedback summary{box-shadow:0 1px 5px #15223a18;}
 }

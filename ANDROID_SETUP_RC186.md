@@ -1,0 +1,11 @@
+# RC186 — Compact driving guidance (local development)
+
+Baseline: exact RC185 source archive previously used for the Android 12 device test. This batch addresses the driver's requested junction/ETA layout first. Shared web assets are updated as well as native Android staging; the web cache generation advances to v232. No GitHub/Netlify changes.
+
+- Junction schematic defaults to a 144 CSS-pixel-wide tile, with a touch-accessible enlarge/minimise control. A new junction resets the expansion; the tile is hidden outside the approach window or when the current turn is already passed. Original schematic/no-lane-data disclosure retained.
+- ETA sheet shows distance, arrival and toll estimate, with Stop guidance, More and the explicit 999 dialler action together. Voice and reroute controls, following maneuver and mapped signal count are under More; speed, road, connection and other important warnings remain in the normal panel. Details/warnings can enlarge the sheet when needed. Landscape uses opposite sides to avoid covering the main map.
+- Suppress duplicated road names in visual driving prompts if already present in the instruction. No route-provider or navigation algorithm changes beyond junction display gating.
+
+Local validation: 599/599 Node regression tests, 18/18 self-test stages, public preflight (12 pages, 73 cache files, 224 references). New focused Chromium fixture exercises actual public and Android-staged markup and styles with simulated junction geometry, in eight viewport cases (390x810, 320x640, 844x390, 1280x800). It checks expand/minimise, reset on new maneuver, passed/far junction hiding, reachable Stop/More, SOS link, More controls and visible speed/offline warnings. On 390x810, compact junction 144x89 and ETA panel 166 CSS pixels tall; overlay footprint estimate 41%, excluding other actual map widgets/labels. Other focused layout, route sheet, viewport isolation and permission bridge fixtures passed. Full real-renderer tests, Android APK compilation, emulator runs and physical verification remain pending. Renderer distribution/SDK not installed locally. The previous RC185 verified APK remains the current physical test build.
+
+Other accumulated RC186 requests (GPS marker/heading, terrain popup, address search, route labels, rescue notice) are deferred; do not treat them as implemented in this layout-first package.

@@ -1,0 +1,7 @@
+# RC188 — Road information freshness
+
+Based on the exact RC187 local source archive. No GitHub upload, GitHub Actions build or deployment.
+
+- The optional schematic 3D road context and mapped directional signs no longer reuse an in-memory cache entry indefinitely. A 15-minute expiry is checked when guidance updates or resumes; expired details are removed, and a new request may obtain updated OSM/Overpass data. A stationary failed refresh is throttled for 60 seconds. No extra road context requests are made while offline. Reconnection refreshes missing or expired context without replacing the chosen route.
+- Online routing requests through the configured server and direct OSRM driving fallback bypass HTTP caches. Driving route cards label the time the route response was received, not the provider road-database revision (which is unknown). Posted road signs remain authoritative. No recurring paid routing checks added, and no offline region graph changed silently.
+- Automated fixtures cover an OSM one-way-to-two-way change, cache expiry, offline/reconnection and retry bounds, plus uncached configured and fallback routing. 601/601 Node tests, all 18 local self-test stages and public preflight passed. No live road-change publication, full MapLibre, Android APK or physical testing performed in this batch. This cannot make a provider publish new road restrictions sooner; offline graphs require refreshed data.

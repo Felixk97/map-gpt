@@ -38,3 +38,24 @@ test('3D cached sign candidates are compact and preserve directional and near-ro
  assert.equal(G.signCandidates([{type:'way',tags:{oneway:'yes',destination:'North'},geometry:measured}]).length,1);
  assert.equal(reads,2);
 });
+
+test('road context expires, refreshes changed one-way signs, and never fetches while offline',async()=>{
+ let now=1000000,requests=0,oneway='yes',offline=false,fail=false,seq=0;
+ const timers=new Map(),handlers={},nodes={},layers=new Map(),sources=new Map();
+ const tick=async()=>{for(const [id,t] of [...timers])if(t.delay===250){timers.delete(id);t.fn()}await new Promise(r=>setImmediate(r));};
+ const map={getSource:id=>sources.get(id),getLayer:id=>layers.get(id),addSource(id,v){sources.set(id,{data:v.data,setData(x){this.data=x}})},addLayer(v){layers.set(v.id,v)},setLayoutProperty(id,k,v){layers.get(id)[k]=v},setPaintProperty(id,k,v){layers.get(id)[k]=v},getPitch:()=>0,getZoom:()=>15,easeTo(){}};
+ const window={RoadGeometry:G,navigator:{get onLine(){return !offline}},addEventListener:(n,f)=>handlers[n]=f};
+ const context={window,map,LaneGuide:L,console,AbortController,URLSearchParams,Date:{now:()=>now},setTimeout:(fn,delay)=>{timers.set(++seq,{fn,delay});return seq;},clearTimeout:id=>timers.delete(id),document:{getElementById:id=>nodes[id]??=({textContent:'',hidden:true,setAttribute(k,v){this[k]=v}}),querySelector:()=>({clientHeight:800})},fetch:async(url,opts)=>{requests++;assert.equal(opts.cache,'no-store');if(fail)throw Error('fixture');return {ok:true,json:async()=>({elements:[{type:'way',tags:{highway:'residential',oneway,destination:'North'},geometry:[{lon:101.7,lat:3.1},{lon:101.7,lat:3.104}]}]})}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../assets/road-view'),'utf8'),context);
+ const R=window.RoadView,point=[101.7,3.1],route={geometry:{coordinates:[point,[101.7,3.104]]}};
+ assert(R.enable(route,point));await tick();assert.equal(requests,1);assert.equal(nodes.mappedSign.hidden,false);
+ now+=60000;R.update(point,0);await tick();assert.equal(requests,1);
+ // Provider later changes one-way to two-way. Same location, expired evidence.
+ now+=15*60000;oneway='no';R.update(point,0);assert.equal(nodes.mappedSign.hidden,true);await tick();assert.equal(requests,2);assert.equal(nodes.mappedSign.hidden,true);
+ now+=16*60000;offline=true;handlers.offline();R.update(point,0);await tick();assert.equal(requests,2);assert.match(nodes.roadViewStatus.textContent,/expired/);
+ offline=false;handlers.online();await tick();assert.equal(requests,3);assert.equal(nodes.mappedSign.hidden,true);
+ // Repeated fixes after an error cannot produce a rapid retry loop.
+ now+=16*60000;fail=true;R.update(point,0);await tick();assert.equal(requests,4);for(let i=0;i<20;i++)R.update(point,0);await tick();assert.equal(requests,4);
+ now+=60000;fail=false;R.update(point,0);await tick();assert.equal(requests,5);
+ R.disable();assert.equal(timers.size,0);
+});

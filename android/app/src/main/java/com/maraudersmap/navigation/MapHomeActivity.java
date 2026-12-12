@@ -30,6 +30,12 @@ public final class MapHomeActivity extends Activity {
     private WebView web;
     private android.widget.FrameLayout root;
     private boolean recovery, homeLoaded;
+    private int rendererRetries;
+    private long openingAt;
+    private final StartupBudget startupBudget=new StartupBudget(45000);
+    private boolean readyProbePending;
+    private Runnable startupTimeout;
+    private String providerVersion="unknown";
     private String startupStage="native shell";
     private int launchEpoch;
     private final android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -54,8 +60,10 @@ public final class MapHomeActivity extends Activity {
         root.post(()->{if(!isFinishing()&&!isDestroyed()&&epoch==launchEpoch)initializeMap();});
     }
     private void initializeMap(){
-        if(recovery||web!=null||isFinishing()||isDestroyed())return;
+        if(recovery||web!=null||!foreground||isFinishing()||isDestroyed())return;
         try{
+        openingAt=android.os.SystemClock.elapsedRealtime();
+        startupBudget.reset();readyProbePending=false;
         startupStage="window insets";
         if(android.os.Build.VERSION.SDK_INT>=30){
             try{
@@ -83,15 +91,16 @@ public final class MapHomeActivity extends Activity {
         root.requestApplyInsets();
         startupStage="WebView creation";
         web=new WebView(this);
+        try{android.content.pm.PackageInfo provider=WebView.getCurrentWebViewPackage();if(provider!=null)providerVersion=provider.versionName;}catch(RuntimeException|LinkageError ignored){}
         root.removeAllViews();
         root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
         startupStage="WebView settings";
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setGeolocationEnabled(true);
-        s.setUserAgentString(s.getUserAgentString()+" MaraudersMapAndroid/178");
+        s.setUserAgentString(s.getUserAgentString()+" MaraudersMapAndroid/190");
         locationAsked=getPreferences(MODE_PRIVATE).getBoolean("locationAsked",false);
         // Permission state is reconciled only after WebView creation; a vendor
         // provider failure must not prevent the map shell from starting.
-        if(!hasLocation())clearLocationDecision();
+        if(!hasPreciseLocation())clearLocationDecision();
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setSupportMultipleWindows(false);s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -110,6 +119,7 @@ public final class MapHomeActivity extends Activity {
                 }catch(IOException missing){return null;}
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                if(v!=web||recovery)return true;
                 if(!r.isForMainFrame())return false;
                 String url=r.getUrl().toString();
                 long token=MapHomePolicy.locationRequestToken(url);
@@ -134,33 +144,48 @@ public final class MapHomeActivity extends Activity {
                     recover("bundled map page","WebView error "+error.getErrorCode(),null);
             }
             @Override public boolean onRenderProcessGone(WebView v,android.webkit.RenderProcessGoneDetail detail){
-                if(v==web)recover("WebView renderer",detail.didCrash()?"Renderer crashed":"Renderer stopped by Android",null);
+                if(v==web){
+                    if(rendererRetries==0&&!isFinishing()&&!isDestroyed()){rendererRetries++;retryRenderer(v);}
+                    else recover("WebView renderer",detail.didCrash()?"Renderer crashed":"Renderer stopped by Android",null);
+                }
                 else {if(v.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)v.getParent()).removeView(v);v.destroy();}
                 return true;
             }
         });
+        final WebView created=web;
         web.setWebChromeClient(new WebChromeClient(){
             @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){
-                if(!MapHomePolicy.locationOrigin(origin)||!MapHomePolicy.homePage(web.getUrl())||!foreground||geo!=null){callback.invoke(origin,false,false);return;}
-                if(hasLocation()){callback.invoke(origin,true,false);return;}
+                if(web!=created||recovery||!MapHomePolicy.locationOrigin(origin)||!MapHomePolicy.homePage(web.getUrl())||!foreground||geo!=null){callback.invoke(origin,false,false);return;}
+                if(hasLocation()){callback.invoke(origin,hasPreciseLocation(),false);return;}
                 geo=callback;geoOrigin=origin;
                 requestLocationPermission();
             }
-            @Override public void onGeolocationPermissionsHidePrompt(){finishGeo(false);}
+            @Override public void onGeolocationPermissionsHidePrompt(){if(web==created)finishGeo(false); }
         });
         startupStage="bundled map page";
         web.loadUrl(MapHomePolicy.HOME);
         if(foreground)web.onResume();
-        final int epoch=launchEpoch;
-        main.postDelayed(()->{if(epoch==launchEpoch&&!homeLoaded&&!recovery&&!isFinishing()&&!isDestroyed())recover("bundled map page","Map interface did not initialise",null);},45000);
+        armStartupTimeout();
         }catch(RuntimeException|LinkageError e){recover(startupStage,e.getClass().getSimpleName(),e);}
     }
+    private void cancelStartupTimeout(){if(startupTimeout!=null){main.removeCallbacks(startupTimeout);startupTimeout=null;}}
+    private void armStartupTimeout(){
+        cancelStartupTimeout();
+        if(!foreground||web==null||homeLoaded||recovery||isFinishing()||isDestroyed())return;
+        long now=android.os.SystemClock.elapsedRealtime();startupBudget.resume(now);
+        final int epoch=launchEpoch;
+        startupTimeout=()->{startupTimeout=null;if(epoch!=launchEpoch||!foreground||homeLoaded||recovery||isFinishing()||isDestroyed())return;
+            if(startupBudget.remaining(android.os.SystemClock.elapsedRealtime())==0)recover("bundled map page","Map interface did not initialise in foreground",null);else armStartupTimeout();};
+        main.postDelayed(startupTimeout,startupBudget.remaining(now));
+    }
     private void checkHomeReady(WebView view,int epoch){
-        if(view!=web||epoch!=launchEpoch||recovery||homeLoaded||isFinishing()||isDestroyed())return;
+        if(view!=web||epoch!=launchEpoch||!foreground||readyProbePending||recovery||homeLoaded||isFinishing()||isDestroyed())return;
+        readyProbePending=true;
         try{
-            view.evaluateJavascript("(function(){return !!(window.AndroidMapHome&&document.getElementById('locate')&&document.getElementById('to')&&document.querySelector('.map-wrap')&&document.body.innerText.includes('1.0 RC178'));})()",value->{
+            view.evaluateJavascript("(function(){return !!(window.AndroidMapHome&&document.getElementById('locate')&&document.getElementById('to')&&document.querySelector('.map-wrap')&&document.body.innerText.includes('1.0 RC190'));})()",value->{
                 if(view!=web||epoch!=launchEpoch||recovery||homeLoaded)return;
-                if("true".equals(value)){homeLoaded=true;startupStage="map ready";android.util.Log.i(TAG,"HOME_READY RC178");}
+                readyProbePending=false;
+                if("true".equals(value)){homeLoaded=true;cancelStartupTimeout();startupBudget.pause(android.os.SystemClock.elapsedRealtime());startupStage="map ready";android.util.Log.i(TAG,"HOME_READY RC190 elapsedMs="+(android.os.SystemClock.elapsedRealtime()-openingAt));if(rendererRetries>0)Toast.makeText(this,"Map reopened. Review your journey before restarting guidance.",Toast.LENGTH_LONG).show();}
                 else main.postDelayed(()->checkHomeReady(view,epoch),500);
             });
         }catch(RuntimeException|LinkageError e){recover("map interface",e.getClass().getSimpleName(),e);}
@@ -171,12 +196,23 @@ public final class MapHomeActivity extends Activity {
             if(permissions!=null){permissions.clear("https://"+MapHomePolicy.HOST);permissions.clear(MapHomePolicy.HOME);}
         }catch(RuntimeException|LinkageError e){android.util.Log.w(TAG,"Location permission reconciliation unavailable",e);}
     }
+    private void retryRenderer(WebView old){
+        launchEpoch++;homeLoaded=false;readyProbePending=false;cancelStartupTimeout();main.removeCallbacksAndMessages(null);
+        android.util.Log.w(TAG,"RENDERER_RETRY RC190");
+        geo=null;geoOrigin=null;locatePending=false;locateToken=-1;
+        web=null;
+        try{if(old.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)old.getParent()).removeView(old);old.destroy();}
+        catch(RuntimeException|LinkageError ignored){}
+        root.removeAllViews();android.widget.TextView t=new android.widget.TextView(this);
+        t.setText("Reopening map… Guidance paused.");t.setGravity(android.view.Gravity.CENTER);root.addView(t,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        int epoch=launchEpoch;main.postDelayed(()->{if(epoch==launchEpoch&&!isFinishing()&&!isDestroyed())initializeMap();},350);
+    }
     private void recover(String stage,String reason,Throwable error){
         if(recovery||isFinishing()||isDestroyed())return;
-        recovery=true;launchEpoch++;homeLoaded=false;main.removeCallbacksAndMessages(null);
+        recovery=true;launchEpoch++;homeLoaded=false;readyProbePending=false;cancelStartupTimeout();main.removeCallbacksAndMessages(null);
         android.util.Log.e(TAG,"STARTUP_RECOVERY "+stage+" / "+reason,error);
         // No WebView data, cookies, saved routes or application preferences are deleted.
-        unwatch();geo=null;geoOrigin=null;locatePending=false;locationRequestPending=false;
+        unwatch();geo=null;geoOrigin=null;locatePending=false;locateToken=-1;
         WebView old=web;web=null;
         if(old!=null){
             try{if(old.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)old.getParent()).removeView(old);old.destroy();}
@@ -188,7 +224,7 @@ public final class MapHomeActivity extends Activity {
         android.widget.LinearLayout body=new android.widget.LinearLayout(this);body.setOrientation(android.widget.LinearLayout.VERTICAL);
         int pad=(int)(24*getResources().getDisplayMetrics().density+.5f);body.setPadding(pad,pad,pad,pad);scroll.addView(body);root.addView(scroll,new android.widget.FrameLayout.LayoutParams(-1,-1));
         android.widget.TextView title=new android.widget.TextView(this);title.setText("Unable to open the map");title.setTextSize(23);body.addView(title);
-        android.widget.TextView detail=new android.widget.TextView(this);String diagnostic="RC178 · Android "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+") · "+stage+" · "+reason;
+        android.widget.TextView detail=new android.widget.TextView(this);String diagnostic="RC190 · Android "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+") · "+stage+" · "+reason+" · WebView "+providerVersion+" · elapsed "+Math.max(0,android.os.SystemClock.elapsedRealtime()-openingAt)+" ms · retries "+rendererRetries;
         detail.setText("Your saved data has not been cleared. Retry the map, or share the diagnostic below.\n\n"+diagnostic);detail.setTextSize(15);detail.setTextIsSelectable(true);body.addView(detail);
         android.widget.Button retry=new android.widget.Button(this);retry.setText("Retry map");retry.setOnClickListener(v->recreate());body.addView(retry);
         android.widget.Button copy=new android.widget.Button(this);copy.setText("Copy diagnostic");copy.setOnClickListener(v->{android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);if(clipboard!=null)clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Map startup diagnostic",diagnostic));});body.addView(copy);
@@ -196,7 +232,8 @@ public final class MapHomeActivity extends Activity {
         root.requestApplyInsets();
     }
     private boolean hasLocation(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
-    private void finishGeo(boolean allow){if(geo!=null){GeolocationPermissions.Callback cb=geo;String origin=geoOrigin;geo=null;geoOrigin=null;cb.invoke(origin,allow,false);}}
+    private boolean hasPreciseLocation(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
+    private void finishGeo(boolean allow){if(geo!=null){GeolocationPermissions.Callback cb=geo;String origin=geoOrigin;geo=null;geoOrigin=null;try{cb.invoke(origin,allow&&hasPreciseLocation(),false);}catch(RuntimeException|LinkageError e){android.util.Log.w(TAG,"Location callback unavailable",e);}}}
     private void reportKeyboard(){safeScript("window.AndroidMapHome?.keyboard("+imeVisible+");");}
     private void safeScript(String script){
         if(web==null||recovery||isFinishing()||isDestroyed())return;
@@ -218,8 +255,7 @@ public final class MapHomeActivity extends Activity {
     }
     private void sendLocate(boolean allowed,String message){
         long token=locateToken;locateToken=-1;locatePending=false;
-        if(web!=null&&MapHomePolicy.homePage(web.getUrl())&&!isFinishing())
-            web.evaluateJavascript("window.AndroidMapHome?.locationPermissionResult("+token+","+allowed+","+org.json.JSONObject.quote(message)+");",null);
+        safeScript("window.AndroidMapHome?.locationPermissionResult("+token+","+allowed+","+org.json.JSONObject.quote(message)+");");
     }
     private void completeLocate(){
         if(!locatePending||!foreground||isFinishing())return;
@@ -236,16 +272,16 @@ public final class MapHomeActivity extends Activity {
         }
         // The user explicitly requested GPS and Android granted location access.
         // Clear stale WebView decisions, then grant only the bundled application's origin.
-        GeolocationPermissions permissions=GeolocationPermissions.getInstance();
-        permissions.clear("https://"+MapHomePolicy.HOST);
-        permissions.allow("https://"+MapHomePolicy.HOST);
-        boolean precise=checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
-        if(!precise){
+        if(!hasPreciseLocation()){
             sendLocate(false,"Only approximate location is allowed. Enable precise location for reliable GPS.");
             settingsPrompt("Precise location","Enable precise location in the app's Android permissions, then tap GPS again. You can still enter an origin manually.",android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));
             return;
         }
-        sendLocate(true,"");
+        try{
+            GeolocationPermissions permissions=GeolocationPermissions.getInstance();
+            permissions.clear("https://"+MapHomePolicy.HOST);permissions.allow("https://"+MapHomePolicy.HOST);
+            sendLocate(true,"");
+        }catch(RuntimeException|LinkageError e){android.util.Log.w(TAG,"WebView location grant unavailable",e);sendLocate(false,"Unable to initialise GPS in WebView. Tap GPS to retry.");}
     }
     private void requestLocate(long token){
         locateToken=token;locatePending=true;
@@ -259,11 +295,11 @@ public final class MapHomeActivity extends Activity {
         locationRequestPending=true;locationAsked=true;
         getPreferences(MODE_PRIVATE).edit().putBoolean("locationAsked",true).apply();
         try{requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION);}
-        catch(RuntimeException e){locationRequestPending=false;finishGeo(false);completeLocate();}
+        catch(RuntimeException e){locationRequestPending=false;finishGeo(false);sendLocate(false,"Unable to request location permission. Check Android app settings.");}
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] result){
         super.onRequestPermissionsResult(r,p,result);
-        if(r==LOCATION){locationRequestPending=false;finishGeo(!isFinishing()&&hasLocation());completeLocate();}
+        if(r==LOCATION&&locationRequestPending){locationRequestPending=false;finishGeo(!isFinishing()&&hasPreciseLocation());if(!recovery)completeLocate();}
     }
     private boolean online(){
         // Keep the map launcher independent of the optional native AMap workspace.
@@ -278,16 +314,17 @@ public final class MapHomeActivity extends Activity {
     private void unwatch(){ConnectivityManager cm=getSystemService(ConnectivityManager.class);ConnectivityManager.NetworkCallback n=network;network=null;if(cm!=null&&n!=null)try{cm.unregisterNetworkCallback(n);}catch(RuntimeException ignored){}}
     @Override protected void onResume(){
         super.onResume();foreground=true;if(recovery)return;
-        try{if(web!=null){if(!hasLocation())clearLocationDecision();web.onResume();safeScript("window.AndroidMapHome?.resume();");}
+        try{if(web!=null){if(!hasPreciseLocation())clearLocationDecision();web.onResume();safeScript("window.AndroidMapHome?.resume();");if(web!=null&&!homeLoaded){armStartupTimeout();checkHomeReady(web,launchEpoch);}}
+            else{final int epoch=launchEpoch;root.post(()->{if(epoch==launchEpoch)initializeMap();});}
             if(recovery)return;watch();reportConnection();reportKeyboard();if(locatePending&&!locationRequestPending)completeLocate();}
         catch(RuntimeException|LinkageError e){recover("resume",e.getClass().getSimpleName(),e);}
     }
     @Override protected void onPause(){
-        foreground=false;unwatch();
+        foreground=false;startupBudget.pause(android.os.SystemClock.elapsedRealtime());cancelStartupTimeout();unwatch();
         try{if(web!=null&&!recovery){safeScript("window.AndroidMapHome?.pause();");if(web!=null)web.onPause();}}
         catch(RuntimeException|LinkageError e){android.util.Log.w(TAG,"WebView pause failed",e);}
         super.onPause();
     }
     @Override public void onBackPressed(){if(web==null){super.onBackPressed();return;}web.evaluateJavascript("(function(){var d=document.getElementById('settingsDialog');if(d&&d.open){d.close();return true;}return window.AndroidMapHome?.handleBack?.()===true;})()",closed->{if(!"true".equals(closed)&&!isFinishing())new AlertDialog.Builder(this).setTitle("Close map?").setMessage("Stop safely before leaving. Current GPS guidance will end.").setNegativeButton("Stay",null).setPositiveButton("Close",(d,w)->finish()).show();});}
-    @Override protected void onDestroy(){launchEpoch++;main.removeCallbacksAndMessages(null);unwatch();try{finishGeo(false);if(web!=null){web.stopLoading();web.destroy();}}catch(RuntimeException|LinkageError e){android.util.Log.w(TAG,"WebView cleanup failed",e);}finally{web=null;super.onDestroy();}}
+    @Override protected void onDestroy(){launchEpoch++;cancelStartupTimeout();main.removeCallbacksAndMessages(null);unwatch();try{finishGeo(false);if(web!=null){web.stopLoading();web.destroy();}}catch(RuntimeException|LinkageError e){android.util.Log.w(TAG,"WebView cleanup failed",e);}finally{web=null;super.onDestroy();}}
 }

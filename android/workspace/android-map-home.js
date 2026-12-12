@@ -3,7 +3,7 @@
 function fix(p,now=Date.now()){
  const c=p?.coords,t=p?.timestamp;
  if(!c||!Number.isFinite(t)||t>now+2000||now-t>15000||!Number.isFinite(c.accuracy)||c.accuracy<=0||c.accuracy>50||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||Math.abs(c.latitude)>90||Math.abs(c.longitude)>180)return null;
- return {coord:[c.longitude,c.latitude],accuracy:c.accuracy,time:t};
+ return {coord:[c.longitude,c.latitude],accuracy:c.accuracy,time:t,...(Number.isFinite(c.heading)&&c.heading>=0&&c.heading<360&&Number.isFinite(c.speed)&&c.speed>=1?{heading:c.heading}:{})};
 }
 function transition(previous,next,{ready=false,active=false,route=false,failed=false}={}){
  if(typeof next!=='boolean'||previous===next)return {changed:false,reload:false};
@@ -55,28 +55,39 @@ function createResultPresentation(){
  function same(e,k){return e===epoch&&k===kind;}
  return {
   present(e,k){
-   if(!same(e,k)){epoch=e;kind=k;manualSheet=false;manualScroll=false;}
+   if(epoch!==e||(kind!==null&&kind!==k)){manualSheet=false;manualScroll=false;}epoch=e;kind=k;
    const token=++revision;
    return {token,expand:!manualSheet,scroll:!manualSheet&&!manualScroll};
   },
-  manual(e,type){if(e!==epoch)return;if(type==='sheet')manualSheet=true;manualScroll=true;revision++;},
+  manual(e,type){if(epoch!==null&&e<epoch)return;if(e!==epoch){epoch=e;kind=null;manualSheet=false;manualScroll=false;}if(type==='sheet')manualSheet=true;manualScroll=true;revision++;},
   valid(token,e,k){return token===revision&&same(e,k);}
  };
 }
+// Successful place lookups only: bounded, in-memory, short-lived and location scoped.
+function createSearchCache({ttl=30000,max=24,clock=()=>Date.now()}={}){
+ const entries=new Map();
+ const key=(query,kind,mode,centre)=>JSON.stringify([String(query).trim().toLowerCase(),kind,mode,centre.map(n=>Number(n).toFixed(3))]);
+ function get(k){const v=entries.get(k);if(!v)return null;if(clock()-v.at>=ttl||clock()<v.at){entries.delete(k);return null;}entries.delete(k);entries.set(k,v);return v.rows;}
+ function put(k,rows){if(!Array.isArray(rows)||!rows.length)return;entries.delete(k);entries.set(k,{at:clock(),rows:rows.slice(0,12)});while(entries.size>max)entries.delete(entries.keys().next().value);}
+ return {key,get,put,clear:()=>entries.clear()};
+}
+// The native bridge protocol is stable across release numbers. This is UI
+// detection only; MapHomePolicy still enforces the trusted origin and token.
+function isNativeAndroid(ua){return /\bMaraudersMapAndroid\/\d+\b/.test(String(ua||''));}
 function mount(w){
- let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=false,confirmed=false,permissionDenied=false,permissionPending=false,keyboardVisible=false,permissionToken=0,permissionTimer=null,permissionSnapshot=null;
- const native=/MaraudersMapAndroid\/178\b/.test(w.navigator.userAgent||'');
+ let connected=null,watch=null,last=null,asked=false,paused=false,reloadQueued=false,timer=null,gpsEpoch=0,recenter=null,confirmed=false,permissionDenied=false,permissionPending=false,keyboardVisible=false,permissionToken=0,permissionTimer=null,permissionSnapshot=null;
+ const native=isNativeAndroid(w.navigator.userAgent);
  let locateAttempt=null,deferredLocate=null,deferredLocateTimer=null;
- const resultPresentation=createResultPresentation();
+ const resultPresentation=createResultPresentation(),searchCache=createSearchCache();let pendingPresentation=null;
  const d=w.document,$=id=>d.getElementById(id),active=()=>!!w.SmartHooks?.active?.();
- const route=()=>{try{return typeof offlineHandoffSource!=='undefined'&&!!offlineHandoffSource?.button?.isConnected}catch{return false}};
+ const route=()=>{try{return (typeof offlineHandoffSource!=='undefined'&&!!offlineHandoffSource?.button?.isConnected)||(typeof hasTransitJourney!=='undefined'&&!!hasTransitJourney)}catch{return false}};
  const ready=()=>{try{return typeof mapReady!=='undefined'&&mapReady}catch{return false}};
  const failed=()=>!$('mapRetry')?.hidden;
  const online=()=>connected===null?w.navigator.onLine!==false:connected;
  const staleNotice='GPS not current · showing last known location';
  const permissionNotice='Location permission denied. Allow location access in Android settings, then tap Locate again.';
  const status=()=>{const b=$('androidConnection');if(b){b.hidden=online();b.textContent='No internet · GPS and existing route only · map coverage may be incomplete';}};
- const hasFreshFix=()=>!!(confirmed&&last&&Date.now()-last.time<=15000);
+ const hasFreshFix=()=>!!(confirmed&&last&&last.time<=Date.now()+2000&&Date.now()-last.time<=15000);
  function refreshStatus(){
   if(!$('androidMapCheck')?.open)return;
   const text=(id,value)=>{const el=$(id);if(el&&el.textContent!==value)el.textContent=value;};
@@ -93,34 +104,39 @@ function mount(w){
   const marker=w.__androidGpsMarker?.getElement?.();
   if(!marker)return;
   if(!marker.classList.contains('android-gps-stale')){
-   marker.classList.add('android-gps-stale');marker.setAttribute('aria-label','Last known GPS location');marker.title='Last known GPS location';
+   w.MapLocationUI?.clear?.(w.__androidGpsMarker);marker.classList.add('android-gps-stale');marker.setAttribute('aria-label','Last known GPS location');marker.title='Last known GPS location';
    const info=$('status');if(ready()&&info)info.textContent=staleNotice;
   }
  }
  function clearMarker(){try{w.__androidGpsMarker?.remove();}catch{}w.__androidGpsMarker=null;const info=$('status');if(info?.textContent===staleNotice)info.textContent='';}
- function stop(){gpsEpoch++;confirmed=false;if(watch!==null){w.navigator.geolocation?.clearWatch(watch);watch=null;}clearInterval(timer);timer=null;clearMarker();}
+ function stop(){gpsEpoch++;confirmed=false;recenter=null;if(watch!==null){try{w.navigator.geolocation?.clearWatch(watch);}catch{}watch=null;}clearInterval(timer);timer=null;clearMarker();}
  function live(epoch){return epoch===gpsEpoch&&!paused&&!d.hidden&&!active()&&!online();}
- function renderFreshFix(){if(watch===null||paused||d.hidden||online()||active()||!ready()||!hasFreshFix())return;try{if(!w.__androidGpsMarker)w.__androidGpsMarker=new w.maplibregl.Marker({color:'#1769ef'}).setLngLat(last.coord).addTo(map);else w.__androidGpsMarker.setLngLat(last.coord);const marker=w.__androidGpsMarker.getElement();marker.classList.remove('android-gps-stale');marker.setAttribute('aria-label','Current GPS location');marker.title='Current GPS location';if(recenter){recenter=false;map.easeTo({center:last.coord,duration:250});return true;}}catch{}}
- function locateOffline(){recenter=true;start();if(renderFreshFix())gpsNotice('GPS location found · ±'+Math.round(last.accuracy)+' m');report();}
+ function renderFreshFix(){if(watch===null||paused||d.hidden||online()||active()||!ready()||!hasFreshFix())return;try{if(!w.__androidGpsMarker)w.__androidGpsMarker=new w.maplibregl.Marker(w.MapLocationUI?{element:d.createElement('div')}:{color:'#1769ef'}).setLngLat(last.coord).addTo(map);else w.__androidGpsMarker.setLngLat(last.coord);const marker=w.__androidGpsMarker.getElement();marker.classList.remove('android-gps-stale');marker.setAttribute('aria-label','Current GPS location');marker.title='Current GPS location';w.MapLocationUI?.decorate(w.__androidGpsMarker,last,map);if(recenter){const requested=recenter;recenter=null;if(permissionCurrent(requested)){map.easeTo({center:last.coord,duration:250});return true;}}}catch{}}
+ function locateOffline(){recenter=locateSnapshot();start();if(renderFreshFix())gpsNotice('GPS location found · ±'+Math.round(last.accuracy)+' m');report();}
  function expireLocate(filter,now=Date.now()){if(confirmed&&last&&now-last.time>15000){filter?.lost();showLastKnown();}}
  function start(){if(paused||d.hidden||active()||watch!==null||!asked||permissionPending||permissionDenied||online()||!w.navigator.geolocation)return;
- const epoch=++gpsEpoch,filter=w.GPSRecovery?.create();watch=w.navigator.geolocation.watchPosition(p=>{
+ const epoch=++gpsEpoch,filter=w.GPSRecovery?.create();let id;try{id=w.navigator.geolocation.watchPosition(p=>{
    if(!live(epoch))return;
-   const now=Date.now();expireLocate(filter,now);
+   const now=Date.now();
+   if(last&&last.time>now+2000){last=null;filter?.reset();clearMarker();confirmed=false;}
+   expireLocate(filter,now);
    if(last&&Number.isFinite(p?.timestamp)&&p.timestamp<=last.time)return;
    const v=fix(p,now);if(!v){filter?.lost();showLastKnown();report();return;}
-   const r=filter?.update({...v,accuracy:v.accuracy},now);if(r&&r.state!=='ready'){showLastKnown();report();return;}
+   const r=filter?.update({...v,accuracy:v.accuracy},now);if(r?.state==='duplicate')return;if(r&&r.state!=='ready'){showLastKnown();report();return;}
    last={...v,coord:r?.coord||v.coord};confirmed=true;report();const info=$('status');if(info&&(info.textContent===permissionNotice||info.textContent===staleNotice))info.textContent='GPS location found · ±'+Math.round(last.accuracy)+' m';
    if(renderFreshFix())gpsNotice('GPS location found · ±'+Math.round(last.accuracy)+' m');
- },err=>{if(!live(epoch))return;if(err?.code===1){permissionDenied=true;asked=false;stop();gpsNotice(permissionNotice,9000);report();const info=$('status');if(ready()&&info)info.textContent=permissionNotice;return;}filter?.lost();showLastKnown();report();},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
- timer=setInterval(()=>{if(!live(epoch))stop();else expireLocate(filter);report();},1000);}
+ },err=>{if(!live(epoch))return;if(err?.code===1){permissionDenied=true;asked=false;stop();gpsNotice(permissionNotice,9000);report();const info=$('status');if(ready()&&info)info.textContent=permissionNotice;return;}filter?.lost();showLastKnown();report();},{enableHighAccuracy:true,maximumAge:0,timeout:15000});}catch{if(epoch===gpsEpoch){stop();gpsNotice('GPS unavailable. Check location services and tap GPS again.',9000);report();}return;}
+ if(!live(epoch)){try{w.navigator.geolocation.clearWatch(id);}catch{}return;}watch=id;renderFreshFix();
+ timer=setInterval(()=>{if(epoch!==gpsEpoch)return;if(!live(epoch))stop();else expireLocate(filter);report();},1500);}
  function update(){status();const box=$('androidGpsFallback');if(box)box.hidden=online()||ready();if(!online()&&!ready()){$('mapAvailabilityTitle').textContent='Map unavailable without internet';$('mapAvailabilityText').textContent='GPS still works. Missing map tiles and new routes need internet.';}if(online()||active())stop();else{start();if(!w.__androidGpsMarker)renderFreshFix();}report();continueDeferredLocate();}
  function connection(value){
  const r=transition(connected,value,{ready:ready(),active:active(),route:route(),failed:failed()});
  if(!r.changed)return;if(!value)cancelLocateFix();connected=value;
+ // Native dispatch reaches the same listeners as browser connectivity events.
+ // update() is registered for those events; avoid a second GPS/DOM pass.
  try{Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>connected});}catch{}
- w.dispatchEvent(new Event(value?'online':'offline'));update();
- if(r.reload&&!reloadQueued){reloadQueued=true;w.setTimeout(()=>{if(online()&&!ready()&&!active()&&!route()&&failed())w.location.reload();else reloadQueued=false;},500);}
+ w.dispatchEvent(new Event(value?'online':'offline'));
+ if(r.reload&&!reloadQueued){reloadQueued=true;w.setTimeout(()=>{if(online()&&!ready()&&!active()&&!route()&&failed()&&!paused&&!d.hidden)w.location.reload();else reloadQueued=false;},800);}
  }
  function hideTools(){const hide=e=>{if(e)e.style.setProperty('display','none','important');};
  for(const id of ['offlineMainMap','offlineHandoff','navOfflinePlan','navOfflineAccept','navOfflineKeep','openDownloadedHere','settingsOffline','introReplay','amapPreview','amapDriveSetup'])hide($(id));
@@ -194,32 +210,34 @@ function mount(w){
   try{w.location.assign('/__android_location_permission?request='+permissionToken);}catch{permissionTimeout();}
  }
  const app=()=>d.querySelector('.app'),pane=()=>d.querySelector('.sidebar');
- const phone=()=>w.matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait)').matches;
+ const phone=()=>w.matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse)').matches||native&&w.innerHeight<500;
  const searchField=el=>!!el&&['from','to'].includes(el.id);
+ let searchFrame=null;function queueSearchVisible(){if(searchFrame!==null)return;searchFrame=w.requestAnimationFrame(()=>{searchFrame=null;keepSearchVisible();});}
  function keepSearchVisible(){
   const a=app(),field=d.activeElement;
   if(!a||!searchField(field)||active()||!a.classList.contains('android-search-focus'))return;
   const height=w.visualViewport?.height||w.innerHeight;
   if(Number.isFinite(height)&&height>0)a.style.setProperty('--android-visible-height',Math.floor(height)+'px');
-  const p=pane(),r=field.getBoundingClientRect(),box=p.getBoundingClientRect();
+  const p=pane();if(!p)return;const r=field.getBoundingClientRect(),box=p.getBoundingClientRect();
   if(r.top<box.top+8)p.scrollTop+=r.top-box.top-8;
   else if(r.bottom>box.bottom-8)p.scrollTop+=r.bottom-box.bottom+8;
  }
  function finishSearch(){
   const a=app();if(!a)return;a.classList.remove('android-search-focus');a.style.removeProperty('--android-visible-height');
+  const pending=pendingPresentation;pendingPresentation=null;if(pending&&resultPresentation.valid(pending.token,routeEpoch,pending.kind)&&pending.out.isConnected&&!searchField(d.activeElement)&&!active())w.requestAnimationFrame(()=>{if(resultPresentation.valid(pending.token,routeEpoch,pending.kind)&&!searchField(d.activeElement)&&!active())showRouteResults(pending.out);});
  }
  function keyboard(visible){
   const was=keyboardVisible;keyboardVisible=visible===true;
-  if(was&&!keyboardVisible&&searchField(d.activeElement)){d.activeElement.blur();finishSearch();}
-  else if(keyboardVisible&&searchField(d.activeElement))w.requestAnimationFrame(keepSearchVisible);
+  if(was&&!keyboardVisible&&searchField(d.activeElement)){d.activeElement.blur();if(typeof closeAllAutocomplete==='function')closeAllAutocomplete();finishSearch();}
+  else if(keyboardVisible&&searchField(d.activeElement))queueSearchVisible();
  }
  function showRouteResults(out){
   if(!phone()||!out||!['routeResults','railRouteResults'].includes(out.id)||active())return false;
   const a=app(),p=pane(),epoch=routeEpoch,kind=out.id,decision=resultPresentation.present(epoch,kind);
   if(!decision.expand)return true;
   // Do not dismiss a keyboard that the user reopened while results were loading.
-  if(searchField(d.activeElement))return true;
-  finishSearch();
+  if(searchField(d.activeElement)){pendingPresentation={out,epoch,kind,token:decision.token};return true;}
+  pendingPresentation=null;finishSearch();
   a.classList.remove('map-expanded');a.style.removeProperty('--rc79-sheet');a.classList.add('details-expanded');
   const b=$('sheetSize');b.setAttribute('aria-pressed','true');b.setAttribute('aria-label','Show more map');b.querySelector('span').textContent='Show more map';
   $('mapViewBtn').textContent='Expand map';$('mapViewBtn').setAttribute('aria-expanded','false');
@@ -236,6 +254,7 @@ function mount(w){
   if(active())return false;
   const a=app();if(!a)return false;
   if(searchField(d.activeElement)||a.classList.contains('android-search-focus')){
+   pendingPresentation=null;
    if(searchField(d.activeElement))d.activeElement.blur();
    for(const id of ['fromSuggestions','toSuggestions'])$(id)?.classList.remove('show');
    if(typeof closeAllAutocomplete==='function')closeAllAutocomplete();
@@ -263,19 +282,19 @@ function mount(w){
  d.addEventListener('click',e=>{if(online()&&e.target.closest?.('#routeBtn,#railRouteBtn')&&searchField(d.activeElement)){d.activeElement.blur();finishSearch();}},true);
  $('locate')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;if(!online()){e.preventDefault();e.stopImmediatePropagation();locateOffline();}},true);
  $('androidGpsStart')?.addEventListener('click',e=>{if(native){requestNativeLocation(e);return;}asked=true;permissionDenied=false;locateOffline();});
- d.addEventListener('focusin',e=>{if(!searchField(e.target)||active()||(!phone()&&!native))return;const a=app();a.classList.add('android-search-focus');w.requestAnimationFrame(keepSearchVisible);});
+ d.addEventListener('focusin',e=>{if(!searchField(e.target)||active()||(!phone()&&!native))return;const a=app();a.classList.add('android-search-focus');queueSearchVisible();});
  // Keep the search viewport stable between pointer-down and the suggestion click.
  d.addEventListener('pointerdown',e=>{if(e.target.closest?.('.suggestion[role="option"]')&&searchField(d.activeElement))e.preventDefault();},true);
  d.addEventListener('click',e=>{if(e.target.closest?.('.suggestion[role="option"]')){if(searchField(d.activeElement))d.activeElement.blur();finishSearch();}});
  d.addEventListener('focusout',()=>w.requestAnimationFrame(()=>{if(!searchField(d.activeElement))finishSearch();}));
- w.visualViewport?.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
- w.addEventListener('resize',()=>w.requestAnimationFrame(keepSearchVisible));
+ w.visualViewport?.addEventListener('resize',()=>queueSearchVisible());
+ w.addEventListener('resize',()=>queueSearchVisible());
  w.addEventListener('marauder-map-ready',update);w.addEventListener('marauder-map-failed',update);w.addEventListener('online',update);w.addEventListener('offline',update);
  d.addEventListener('visibilitychange',()=>{if(d.hidden){clearDeferredLocate();cancelLocateFix();stop();}else update();});
  d.addEventListener('click',e=>{if(online()||!e.target.closest?.('#routeBtn,#railRouteBtn'))return;e.preventDefault();e.stopImmediatePropagation();const b=$('androidConnection');if(b)b.textContent='No internet · existing route retained; reconnect to calculate a new route';},true);
  const hideRouteTools=()=>{for(const e of d.querySelectorAll('#routeResults button,#railRouteResults button'))if(/^Save offline$|^Save journey for offline reference$|^Save to offline journey library$|^Open.*(?:Android|native).*navigation$/i.test(e.textContent.trim()))e.style.setProperty('display','none','important');};
  const observer=new MutationObserver(hideRouteTools);for(const id of ['routeResults','railRouteResults'])if($(id))observer.observe($(id),{childList:true,subtree:true});hideRouteTools();update();}
  if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',init,{once:true});else init();
- return {connection,keyboard,locationPermissionResult,showRouteResults,gpsNotice,acquireLocateFix,handleBack,releaseLocateGPS(){clearDeferredLocate();cancelLocateFix();if(watch!==null){stop();report();}},pause(){paused=true;clearDeferredLocate();cancelLocateFix();clearTimeout(permissionTimer);stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;armPermissionTimer();w.dispatchEvent(new Event('marauder-android-resume'));update();}};
+ return {searchCache,connection,keyboard,locationPermissionResult,showRouteResults,gpsNotice,acquireLocateFix,handleBack,releaseLocateGPS(){clearDeferredLocate();cancelLocateFix();if(watch!==null){stop();report();}},pause(){paused=true;clearDeferredLocate();cancelLocateFix();clearTimeout(permissionTimer);stop();w.dispatchEvent(new Event('marauder-android-pause'));refreshStatus();},resume(){paused=false;armPermissionTimer();w.dispatchEvent(new Event('marauder-android-resume'));update();}};
 }
-return {fix,transition,acquireAccurateFix,createResultPresentation,mount};});
+return {isNativeAndroid,fix,transition,acquireAccurateFix,createResultPresentation,createSearchCache,mount};});

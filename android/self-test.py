@@ -3,7 +3,7 @@
 import argparse, pathlib, shutil, subprocess, sys, tempfile
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 ANDROID=ROOT/'android'; TESTS=ANDROID/'tests'
-PURE=('Handoff','NativeRouteComparison','NativeRouteSearch','NavEvidence','OfflinePolicy','OfflineWorkspacePolicy','RecoveryReview','RouteComparisonJobs','RouteInput','SdkCountryMethod','MapHomePolicy')
+PURE=('Handoff','NativeRouteComparison','NativeRouteSearch','NavEvidence','OfflinePolicy','OfflineWorkspacePolicy','RecoveryReview','RouteComparisonJobs','RouteInput','SdkCountryMethod','MapHomePolicy','StartupBudget')
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--browser',action='store_true',help='Include Chromium simulations and full-origin storage test');a=p.parse_args()
     results=[]
@@ -32,7 +32,8 @@ def main():
         except ImportError:skip('Browser checks','install Playwright and a compatible Chromium')
         else:
             if staged:
-                for name in ('workspace-ui-simulation.py','nav-lifecycle-simulation.py','vector-render-simulation.py','workspace-browser.py','map-home-browser.py','locate-permission-render-browser.py','route-sheet-browser.py','locate-route-browser.py'):run(name,[sys.executable,str(TESTS/name)],blocked=(77,) if name=='workspace-browser.py' else ())
+                for name in ('workspace-ui-simulation.py','nav-lifecycle-simulation.py','vector-render-simulation.py','workspace-browser.py','map-home-browser.py','locate-permission-render-browser.py','route-sheet-browser.py','locate-route-browser.py','viewport-isolation-browser.py','native-permission-bridge-browser.py','compact-guidance-browser.py'):run(name,[sys.executable,str(TESTS/name)],blocked=(77,) if name=='workspace-browser.py' else ())
+                run('Shared browser viewport',[sys.executable,str(ROOT/'tests/platform-viewport-browser.py')])
             else:skip('Browser checks','workspace staging failed')
     else:print('Browser checks not requested; use --browser to include.')
     print('\n=== Summary ===');[print(s+' '+n) for n,s in results]

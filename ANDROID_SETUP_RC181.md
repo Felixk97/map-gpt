@@ -1,0 +1,10 @@
+# RC181 — Driving and transit GPS lifecycle hardening
+
+Base: complete local RC180 source archive. No GitHub upload, workflow modification, Actions run, live API call or production deployment was made.
+
+- Driving: GPS registration errors restore the Start GPS guidance control instead of leaving a partially started session. A synchronous permission denial or a retired callback cannot leak a newly returned watch handle. A malformed reading pauses guidance; duplicate filtered fixes do not remove valid guidance. The GPS timestamp filter and driving ordering guard recover from a backward device-clock adjustment; two consistent new fixes are required before restoring guidance. Pending reroute evidence from the invalid clock is discarded and its request aborted.
+- Public transport: a transient position-unavailable/timeout error keeps GPS reminders enabled while discarding stale proximity/arrival evidence; permission denial still stops the watcher. Invalid or missing coordinates are rejected. Backward clock changes reset fix ordering and clear stale walking/arrival evidence without restarting the selected journey. Guard synchronous registration failure and cleanup. Previous timetable, platform and interchange functions remain.
+- Preserve Android staging's exclusive Locate-to-navigation GPS handoff. Correct the APK verifier negative tests so they check each individual bad property against the correct expected version.
+- Update Android release markers to RC181, retaining the existing public RC135 deployment identity. No physical device or battery-life claims.
+
+Local checks: all 591 Node tests and 18 self-test stages, static public preflight, focused driving and transit browser fixtures (including 30 start/stop cycles), route-sheet and staged Locate browser fixtures passed. Full pinned MapLibre/browser suite, Android APK compilation, emulator launch and original device startup crash remain unverified in this batch. The next physical test must first confirm the app starts before navigation testing.

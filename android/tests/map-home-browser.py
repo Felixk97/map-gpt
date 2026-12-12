@@ -15,7 +15,7 @@ style={'version':8,'sources':{'cached-fixture':{'type':'geojson','data':{'type':
 with sync_playwright() as pw:
  b=pw.chromium.launch(**browser_options(),headless=True,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  def setup(cold=False,cached=True,reconnect_fixture=False,dpr=1,battery=False,defer_style=False,native=False,touch=False):
-    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=dpr,service_workers='block',has_touch=touch,is_mobile=touch,**({'user_agent':'Android MaraudersMapAndroid/178'} if native else {}));page=ctx.new_page();page.set_default_timeout(11000);errors=[];mainnav=[];route_calls=[];style_requests=0
+    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=dpr,service_workers='block',has_touch=touch,is_mobile=touch,**({'user_agent':'Android MaraudersMapAndroid/190'} if native else {}));page=ctx.new_page();page.set_default_timeout(11000);errors=[];mainnav=[];route_calls=[];style_requests=0
     page.style_attempts=[]
     page.rescue_attempts=[]
     page.pending_style=[]
@@ -52,6 +52,325 @@ with sync_playwright() as pw:
     page.goto(base,wait_until='domcontentloaded');page.wait_for_function('!!window.AndroidMapHome')
     page.evaluate('AndroidMapHome.connection('+('false' if cold else 'true')+')')
     return ctx,page,errors,mainnav,route_calls
+ # A native keyboard close is not a DOM click: retire its autocomplete explicitly.
+ ime_ctx,ime_page,ime_errors,_,ime_calls=setup(touch=True,native=True)
+ ime_page.wait_for_function('mapReady===true')
+ ime_page.evaluate("""()=>{
+   window.imeJobs=[];
+   searchPlaces=(q,{signal,onLocal})=>new Promise(resolve=>{
+     const rows=[{geometry:{coordinates:[101.7,3.1]},properties:{name:q}}];
+     onLocal(rows);
+     imeJobs.push({signal,complete:()=>resolve(rows)});
+   });
+ }""")
+ ime_page.locator('#to').focus()
+ ime_page.evaluate('AndroidMapHome.keyboard(true)')
+ ime_page.locator('#to').fill('Fixture old address')
+ ime_page.wait_for_function("imeJobs.length===1&&$('to').getAttribute('aria-expanded')==='true'")
+ ime_page.evaluate('AndroidMapHome.keyboard(false)')
+ assert ime_page.evaluate("document.activeElement!==$('to')&&$('to').getAttribute('aria-expanded')==='false'&&imeJobs[0].signal.aborted")
+ ime_page.evaluate('async()=>{imeJobs[0].complete();await Promise.resolve();}')
+ assert ime_page.evaluate("$('to').getAttribute('aria-expanded')==='false'&&!$('toSuggestions').classList.contains('show')")
+ ime_page.locator('#to').focus()
+ ime_page.evaluate('AndroidMapHome.keyboard(true)')
+ ime_page.locator('#to').fill('Fixture new address')
+ ime_page.wait_for_function('imeJobs.length===2')
+ ime_page.evaluate('imeJobs[1].complete()')
+ ime_page.get_by_role('option',name='Fixture new address',exact=False).wait_for()
+ assert not ime_errors and not ime_calls,(ime_errors,ime_calls)
+ ime_ctx.close()
+ print('PASS: native keyboard dismissal clears outdated suggestions; typing again works',flush=True)
+ if '--ime-close-only' in sys.argv:
+    sys.exit(0)
+ # Android cycling and motorcycle GPS startup failures must leave a usable route.
+ mobility_ctx,mobility_page,mobility_errors,_,mobility_requests=setup(touch=True)
+ mobility_page.wait_for_function('mapReady===true')
+ for mode in ('cycle','motorcycle'):
+    mobility_page.evaluate("""mode=>{
+      setMode('drive');selectRoadProfile(mode);
+      const pts=[[101.7,3.1],[101.702,3.1],[101.706,3.1]];
+      window.fixtureGuide=MobilityGuideUI.mount($('routeResults'),{mode,from:'A',to:'B',points:pts,steps:[],minutes:8,provider:'fixture',target:pts.at(-1),distance:.7},
+        {request:(pos,signal)=>new Promise(resolve=>fixtureJobs.push({signal,complete:()=>resolve(fixtureGuide.getRoute())})),draw(){fixtureDraws++;}});window.fixtureRoute=fixtureGuide.getRoute();window.fixtureJobs=[];window.fixtureDraws=0;
+      window.gpsAttempt='throw';window.gpsCleared=[];
+      navigator.geolocation.clearWatch=id=>gpsCleared.push(id);
+      navigator.geolocation.watchPosition=(ok,err)=>{
+        window.fixtureFix=ok;window.fixtureFailure=err;
+        if(gpsAttempt==='throw')throw Error('Synthetic provider fail');
+        if(gpsAttempt==='deny'){err({code:1});return 23;}
+        return 42;
+      };
+      window.mobButtons=()=>[...$('routeResults').querySelectorAll('.mobility-guide button')];
+      mobButtons()[0].click();
+    }""",mode)
+    assert mobility_page.evaluate('!mobButtons()[0].disabled&&mobButtons()[1].disabled&&!SmartHooks.active()'),(mode,mobility_errors)
+    mobility_page.evaluate("gpsAttempt='deny';mobButtons()[0].click();fixtureFix(null)")
+    assert mobility_page.evaluate('gpsCleared.join(",")==="23"&&!mobButtons()[0].disabled&&!SmartHooks.active()')
+    mobility_page.evaluate("gpsAttempt='live';mobButtons()[0].click();fixtureFix(null);fixtureFailure({code:3})")
+    assert mobility_page.evaluate('gpsCleared.join(",")==="23"&&mobButtons()[0].disabled&&SmartHooks.active()')
+    # Mode tabs stay reachable on Android during cycle/motorcycle guidance.
+    route_epoch=mobility_page.evaluate('routeEpoch')
+    rail_tab=mobility_page.locator('.tab[data-tab="rail"]')
+    rail_tab.click()
+    assert mobility_page.evaluate('SmartHooks.active()&&activeMode==="drive"&&fixtureGuide.getRoute()===fixtureRoute&&gpsCleared.join(",")==="23"'), (mode,mobility_errors)
+    assert mobility_page.evaluate('routeEpoch')==route_epoch
+    assert rail_tab.get_attribute('aria-pressed')=='false'
+    assert 'Stop active guidance' in mobility_page.locator('#status').text_content()
+    mobility_page.evaluate("""()=>{
+      const time=Date.now();Date.now=()=>time+3000;
+      for(const dt of [0,2500])fixtureFix({coords:{longitude:101.7002,latitude:3.1,accuracy:7},timestamp:time+dt});
+    }""")
+    assert mobility_page.get_by_text('Matched to route',exact=False).is_visible()
+    mobility_page.evaluate('mobButtons()[2].click()')
+    assert mobility_page.evaluate('fixtureJobs.length===1')
+    mobility_page.evaluate('''()=>{
+      window.rewoundForMobility=Date.now()-3600000;Date.now=()=>rewoundForMobility;
+      window.mobilityFresh=()=>fixtureFix({coords:{longitude:101.7002,latitude:3.1,accuracy:7},timestamp:Date.now()});
+      mobilityFresh();
+    }''')
+    assert not mobility_page.get_by_text('Matched to route',exact=False).is_visible()
+    assert mobility_page.evaluate('fixtureJobs[0].signal.aborted')
+    mobility_page.evaluate('async()=>{fixtureJobs[0].complete();await Promise.resolve();}')
+    assert mobility_page.evaluate('fixtureDraws===0&&gpsCleared.join(",")==="23"&&SmartHooks.active()&&fixtureGuide.getRoute()===fixtureRoute')
+    mobility_page.evaluate('rewoundForMobility+=1500;mobilityFresh()')
+    assert mobility_page.get_by_text('Matched to route',exact=False).is_visible()
+    mobility_page.evaluate('mobButtons()[2].click()')
+    assert mobility_page.evaluate('fixtureJobs.length===2&&!fixtureJobs[1].signal.aborted')
+    mobility_page.evaluate('mobButtons()[1].click();fixtureJobs[1].complete();fixtureFix(null)')
+    assert mobility_page.evaluate('fixtureJobs[1].signal.aborted&&fixtureDraws===0&&gpsCleared.join(",")==="23,42"&&!SmartHooks.active()&&fixtureGuide.getRoute()===fixtureRoute')
+    rail_tab.click()
+    assert mobility_page.evaluate('activeMode==="rail"')
+    assert rail_tab.get_attribute('aria-pressed')=='true'
+ assert not mobility_errors and not mobility_requests,(mobility_errors,mobility_requests)
+ mobility_ctx.close()
+ print('PASS: cycling and motorcycle retry GPS registration without dropping the route',flush=True)
+ if '--mobility-start-only' in sys.argv:
+    sys.exit(0)
+ # Editing a route cancels old address lookups rather than spending on their fallbacks.
+ geo_ctx,geo_page,geo_errors,_,geo_routes=setup(touch=True)
+ geo_page.wait_for_function('mapReady===true')
+ geo_page.evaluate("""()=>{
+   const originalFetch=window.fetch,originalAmap=amapSearch;
+   window.addressLookups=[];window.geoFallbacks=[];
+   window.fetch=(url,opts)=>{const hit=new URL(url,location.href);
+     if(hit.hostname!=='photon.komoot.io'||!hit.searchParams.get('q')?.startsWith('Fixture Cancel'))return originalFetch(url,opts);
+     return new Promise(resolve=>{
+       const f={aborted:false,finish:()=>resolve({ok:true,json:async()=>({features:[]})})};addressLookups.push(f);
+       opts?.signal?.addEventListener('abort',()=>{f.aborted=true;f.finish();},{once:true});
+     });
+   };
+   amapSearch=(q,kind,...args)=>{if(q.startsWith('Fixture Cancel')){
+     if(kind==='geocode')geoFallbacks.push(q);
+     return Promise.resolve([]);
+   }return originalAmap(q,kind,...args);};
+   window.tryOldRoute=mode=>{
+     setMode(mode==='rail'?'rail':'drive');$('from').value='3.1, 101.7';$('to').value='Fixture Cancel '+mode;
+     const start={drive:calculateDrivingRoute,rail:()=>$('railRouteBtn').onclick(),walk:()=>standaloneWalk(),
+       wheelchair:()=>standaloneWalk(null,null,'wheelchair'),cycle:()=>mobilityRoute('cycle'),motorcycle:()=>mobilityRoute('motorcycle')};
+     window.oldRouteDone=start[mode]();
+   };
+ }""")
+ for case,mode in enumerate(('drive','rail','walk','wheelchair','cycle','motorcycle')):
+    geo_page.evaluate('mode=>tryOldRoute(mode)',mode)
+    geo_page.wait_for_function('n=>addressLookups.length===n',arg=case+1)
+    geo_page.evaluate("""()=>{$('to').value='';$('to').dispatchEvent(new Event('input',{bubbles:true}));}""")
+    was_aborted=geo_page.evaluate('n=>addressLookups[n].aborted',case)
+    geo_page.evaluate('async n=>{addressLookups[n].finish();await oldRouteDone;}',case)
+    assert was_aborted and geo_page.evaluate('geoFallbacks.length===0'), (mode,was_aborted,geo_page.evaluate('geoFallbacks'))
+ assert not geo_errors and not geo_routes,(geo_errors,geo_routes)
+ geo_ctx.close()
+ print('PASS: editing six route profiles cancels pending address lookups and skips obsolete fallback',flush=True)
+ if '--address-cancel-only' in sys.argv:
+    sys.exit(0)
+ # Re-entering identical text is a new edit, not consent to apply the old stop result.
+ stop_ctx,stop_page,stop_errors,_,stop_routes=setup(touch=True)
+ stop_page.wait_for_function('mapReady===true')
+ stop_page.evaluate('''()=>{
+    setMode('drive');
+    window.stopJobs=[];
+    searchPlaces=(q,{signal,kind})=>{
+      if(kind!=='place')return Promise.resolve([]);
+      return new Promise(resolve=>{
+        const index=stopJobs.length;
+        stopJobs.push({signal,finish:()=>resolve([{geometry:{coordinates:[101.7+index*.01,3.1]},properties:{name:index?'Updated fixture stop':'Outdated fixture stop'}}])});
+      });
+    };
+    window.stopText=(text)=>{$('to').value=text;$('to').dispatchEvent(new Event('input',{bubbles:true}));};
+    window.stopFixture=()=>$('appendDestination').onclick();
+    stopText('Fixture Park');window.firstStop=stopFixture();
+ }''')
+ stop_page.wait_for_function('stopJobs.length===1')
+ stop_page.evaluate("stopText('Different Place');stopText('Fixture Park')")
+ first_aborted=stop_page.evaluate('stopJobs[0].signal?.aborted===true')
+ if not first_aborted:
+    stop_page.evaluate('async()=>{stopJobs[0].finish();await firstStop;}')
+    assert stop_page.evaluate("JourneyToolsUI.stopCount()===0&&$('to').value==='Fixture Park'"), 'obsolete result inserted an old stop and cleared the revised destination'
+ assert first_aborted and stop_page.evaluate("!$('appendDestination').disabled"), 'obsolete lookup was not cancelled and unlocked'
+ stop_page.evaluate('()=>{window.secondStop=stopFixture();}')
+ stop_page.wait_for_function('stopJobs.length===2')
+ stop_page.evaluate('async()=>{stopJobs[0].finish();await firstStop;}')
+ assert stop_page.evaluate("JourneyToolsUI.stopCount()===0&&$('to').value==='Fixture Park'&&$('appendDestination').disabled")
+ stop_page.evaluate('async()=>{stopJobs[1].finish();await secondStop;}')
+ assert stop_page.evaluate("JourneyToolsUI.stopCount()===1&&$('jtStops').textContent.includes('Updated fixture stop')&&$('to').value===''&&!$('appendDestination').disabled")
+ assert not stop_errors and not stop_routes,(stop_errors,stop_routes)
+ stop_ctx.close()
+ print('PASS: editing and re-entering the same destination cancels an outdated stop lookup without touching the new one',flush=True)
+ if '--stale-stop-only' in sys.argv:
+    sys.exit(0)
+ # Do not leak older keep-awake requests or duplicate one on tab visibility.
+ wake_ctx,wake_page,wake_errors,_,wake_calls=setup(touch=True)
+ wake_page.wait_for_function('mapReady===true')
+ wake_page.evaluate("""()=>{
+    Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request(){return new Promise(resolve=>{
+      const state={releases:0};const lock=new EventTarget();
+      lock.release=async()=>{state.releases++;lock.dispatchEvent(new Event('release'));};
+      wakeFixtures.push({state,resolve:()=>resolve(lock)});
+    });}}});
+    window.wakeFixtures=[];
+    setMode('rail');
+    const a=[101.7,3.1],b=[101.71,3.11],leg={kind:'rail',route:'Synthetic train',from:'Fixture North',to:'Fixture South',operator:'Fixture',direction:'Fixture South',stops:['Fixture North','Fixture South'],stopCoords:[a,b]};
+    TransitGuide.attach({legs:[leg],destinationName:'Fixture South'},$('railRouteResults'),()=>{throw Error('Unexpected replan');});
+    $('railRouteResults').querySelector('.transit-guide-start').click();
+    $('tgAwake').click();$('tgAwake').click();$('tgAwake').click();
+ }""")
+ assert wake_page.evaluate('wakeFixtures.length===2')
+ wake_page.evaluate('wakeFixtures[1].resolve();wakeFixtures[0].resolve()')
+ wake_page.wait_for_function('wakeFixtures[0].state.releases===1',timeout=2500)
+ assert wake_page.evaluate("wakeFixtures[1].state.releases===0&&$('tgAwake').getAttribute('aria-pressed')==='true'")
+ wake_page.evaluate("$('tgAwake').click();$('tgAwake').click();document.dispatchEvent(new Event('visibilitychange'));document.dispatchEvent(new Event('visibilitychange'))")
+ assert wake_page.evaluate('wakeFixtures.length===3&&wakeFixtures[1].state.releases===1')
+ wake_page.evaluate("$('tgStop').click();wakeFixtures[2].resolve()")
+ wake_page.wait_for_function('wakeFixtures.every(f=>f.state.releases===1)')
+ assert not wake_errors and not wake_calls,(wake_errors,wake_calls)
+ wake_ctx.close()
+ print('PASS: transit keep-awake releases obsolete requests and never duplicates pending work',flush=True)
+ if '--transit-wake-only' in sys.argv:
+    sys.exit(0)
+ # Out-of-order weak transit samples must not erase the latest accepted fix.
+ rail_ctx,rail_page,rail_errors,_,rail_calls=setup(touch=True)
+ rail_page.wait_for_function('mapReady===true')
+ rail_page.evaluate("""()=>{
+    setMode('rail');
+    const a=[101.7,3.1],b=[101.71,3.11],leg={kind:'rail',route:'Synthetic train',from:'Fixture North',to:'Fixture South',operator:'Fixture',direction:'Fixture South',stops:['Fixture North','Fixture South'],stopCoords:[a,b]};
+    TransitGuide.attach({legs:[leg],destinationName:'Fixture South'},$('railRouteResults'),()=>{throw Error('Unexpected replan');});
+    $('railRouteResults').querySelector('.transit-guide-start').click();$('tgNext').click();
+    window.transitClock=Date.now();Date.now=()=>transitClock;
+    window.transitFix=(accuracy,delta=0)=>gpsWatch[0][0]({timestamp:transitClock+delta,coords:{longitude:b[0],latitude:b[1],accuracy,speed:0,heading:0}});
+    transitFix(7);
+ }""")
+ status=rail_page.locator('#tgLocation')
+ strong=status.inner_text()
+ assert 'GPS ±7 m' in strong,strong
+ rail_page.evaluate('transitFix(90,-1000);transitFix(90)')
+ assert status.inner_text()==strong,status.inner_text()
+ rail_page.evaluate('transitClock+=1200;transitFix(90)')
+ assert 'no proximity reminder' in status.inner_text()
+ rail_page.evaluate('transitClock+=1200;transitFix(8)')
+ assert 'GPS ±8 m' in status.inner_text()
+ assert rail_page.evaluate("gpsWatch.length===1&&gpsStopped.length===0&&$('tgGPS').getAttribute('aria-pressed')==='true'")
+ assert not rail_errors and not rail_calls,(rail_errors,rail_calls)
+ rail_ctx.close()
+ print('PASS: late weak transit readings do not clear a newer good GPS fix',flush=True)
+ if '--transit-order-only' in sys.argv:
+    sys.exit(0)
+ # A newer weak GPS fix must cancel a pending reroute, never a duplicate fix.
+ gps_ctx,gps_page,gps_errors,_,gps_calls=setup(touch=True)
+ gps_page.wait_for_function('mapReady===true')
+ gps_page.evaluate("""()=>{
+    setMode('drive');
+    const c=[[101.7,3.1],[101.7,3.105],[101.702,3.105]],old={provider:'Mapbox',duration:180,distance:800,geometry:{coordinates:c},legs:[{steps:[{name:'Original road',maneuver:{location:c[1],type:'turn',modifier:'right'},intersections:[]}]}]};
+    window.weakOld=old;driveRoutes=[old];fromCoord=c[0];toCoord=c[2];
+    window.weakClock=Date.now();Date.now=()=>weakClock;
+    window.weakFix=(lon,lat,accuracy=7,dt=4000)=>{weakClock+=dt;gpsWatch[0][0]({timestamp:weakClock,coords:{longitude:lon,latitude:lat,accuracy,speed:0,heading:0}});};
+    window.weakRequests=[];window.requestNavigationReroute=(point,signal,isCurrent)=>{
+       const replacement={...old,geometry:{coordinates:[point,[101.701,3.104],c[2]]}};
+       return new Promise((resolve,reject)=>weakRequests.push({signal,finish:()=>{if(isCurrent(replacement)){driveRoutes=[replacement];resolve(replacement);}else reject(Error('No longer current'));}}));
+    };
+    MarauderLanes.select(old);MarauderLanes.start();
+    weakFix(101.7009,3.101);weakFix(101.7009,3.101);weakFix(101.7009,3.101);
+ }""")
+ gps_page.wait_for_function('weakRequests.length===1')
+ gps_page.evaluate('weakFix(101.7009,3.101,90,0)')
+ assert gps_page.evaluate('!weakRequests[0].signal.aborted'), 'duplicate bad fix canceled a newer request'
+ gps_page.evaluate('weakFix(101.7009,3.101,90)')
+ assert gps_page.evaluate("weakRequests[0].signal.aborted&&$('laneHint').textContent.includes('accuracy or freshness')&&driveRoutes[0]===weakOld&&gpsStopped.length===0"),gps_page.evaluate("({aborted:weakRequests[0].signal.aborted,hint:$('laneHint').textContent})")
+ gps_page.evaluate('weakFix(101.7,3.101)')
+ assert 'Waiting for a consistent position' in gps_page.locator('#laneHint').inner_text()
+ gps_page.evaluate('weakFix(101.7,3.1011);weakRequests[0].finish()')
+ gps_page.wait_for_timeout(100)
+ assert gps_page.evaluate("driveRoutes[0]===weakOld&&$('laneHint').textContent.includes('GPS guidance')&&gpsWatch.length===1&&gpsStopped.length===0&&SmartHooks.active()")
+ gps_page.evaluate('weakClock+=50000;weakFix(101.7009,3.102);weakFix(101.7009,3.102);weakFix(101.7009,3.102);weakFix(101.7009,3.102)')
+ gps_page.wait_for_function('weakRequests.length===2')
+ gps_page.evaluate('weakRequests[1].finish()')
+ gps_page.wait_for_function('driveRoutes[0]!==weakOld&&gpsWatch.length===1&&gpsStopped.length===0')
+ assert not gps_errors and not gps_calls,(gps_errors,gps_calls)
+ gps_ctx.close()
+ print('PASS: weak GPS cancels obsolete driving reroutes and recovers without restarting guidance',flush=True)
+ if '--weak-gps-only' in sys.argv:
+    sys.exit(0)
+ # Use the staged touch build with injected voice lists; no real speech/provider calls.
+ for scenario,language,voices,expected in [
+  ('mixed','en',[{'lang':'en-GB','name':'Remote female','localService':False},{'lang':'en-GB','name':'Installed UK','localService':True}],'Installed UK'),
+  ('wrong-language','en',[{'lang':'en-GB','name':'Remote EN','localService':False},{'lang':'ms-MY','name':'Installed Malay','localService':True}],None),
+  ('no-voices','en',[],None),
+  ('malay','ms',[{'lang':'ms-MY','name':'Remote Malay female','localService':False},{'lang':'ms_MY','name':'Installed Malay','localService':True}],'Installed Malay'),
+  ('mandarin','zh',[{'lang':'zh-CN','name':'Remote Mandarin female','localService':False},{'lang':'zh-TW','name':'Installed Mandarin','localService':True}],'Installed Mandarin'),
+  ('mixed-malay','ms',[{'lang':'ms-MY','name':'Installed Malay','localService':True}],'Installed Malay'),
+  ('mixed-mandarin','zh',[{'lang':'zh-CN','name':'Installed Mandarin','localService':True}],'Installed Mandarin'),
+ ]:
+    voice_ctx,voice_page,voice_errors,_,voice_calls=setup(touch=True)
+    if scenario=='wrong-language':
+       voice_page.set_viewport_size({'width':320,'height':710})
+    voice_page.wait_for_function('mapReady===true',timeout=18000)
+    voice_page.evaluate("""([language,voices,scenario])=>{
+       window.fixtureVoiceCalls=[];window.speechFixtures=voices;
+       Object.defineProperties(speechSynthesis,{getVoices:{value:()=>window.speechFixtures},speak:{value:u=>fixtureVoiceCalls.push({name:u.voice?.name??null,volume:u.volume,lang:u.lang,text:u.text})}});
+       window.SpeechSynthesisUtterance=function(t){this.text=t};
+       setMode('drive');$('navLanguage').value=language;$('navLanguage').dispatchEvent(new Event('change'));
+       const coords=[[101.7,3.1000],[101.7,3.1006],[101.7008,3.1006]];
+       const route={provider:'Mapbox',duration:75,distance:160,geometry:{coordinates:coords},legs:[{steps:[{name:'Fixture road',maneuver:{location:coords[1],type:'turn',modifier:'right'},intersections:[]}]}]};
+       if (scenario==='mixed-malay'||scenario==='mixed-mandarin') route.legs[0].steps.push({maneuver:{location:coords[2],type:'provider-specific instruction'},intersections:[]});
+       driveRoutes=[route];toCoord=coords.at(-1);
+       window.voiceClock=Date.now();Date.now=()=>voiceClock;
+       MarauderLanes.select(route);$('laneOpen').click();$('laneGps').click();
+       for (const latitude of [3.1000,3.1001,3.1002]){window.voiceClock+=1500;gpsWatch[0][0]({timestamp:voiceClock,coords:{longitude:101.7,latitude,accuracy:7,speed:5,heading:0}});}
+    }""",[language,voices,scenario])
+    prompts=voice_page.evaluate('fixtureVoiceCalls')
+    assert voice_page.evaluate("gpsWatch.length===1 && SmartHooks.active() && $('laneGps').textContent==='Stop guidance'"), scenario
+    assert not voice_errors and not voice_calls,(scenario,voice_errors,voice_calls)
+    if expected:
+       assert prompts and all(x['name']==expected and x['volume']==.8 for x in prompts),(scenario,prompts)
+       assert prompts[-1]['lang']=={'en':'en-GB','ms':'ms-MY','zh':'zh-CN'}[language],(scenario,prompts)
+       assert voice_page.locator('#laneVoice').get_attribute('title') in ('',None),scenario
+       if scenario in ('mixed-malay','mixed-mandarin'):
+          assert all(('Belok kanan' if language=='ms' else '右转') in x['text'] and 'provider-specific' not in x['text'].lower() for x in prompts),(scenario,prompts)
+    else:
+       assert prompts==[],(scenario,prompts)
+       button=voice_page.locator('#laneVoice')
+       more=voice_page.locator('#navDetails')
+       assert button.is_hidden() and more.get_attribute('aria-expanded')=='false',scenario
+       more.click()
+       assert button.is_visible() and more.get_attribute('aria-expanded')=='true',scenario
+       assert voice_page.locator('#laneReroute').is_visible(),scenario
+       assert button.inner_text()=='No local voice',scenario
+       assert button.get_attribute('aria-pressed')=='true',scenario
+       assert 'on-device voice' in button.get_attribute('title'),scenario
+       assert 'Follow' in voice_page.locator('#laneHint').inner_text() or 'Obey' in voice_page.locator('#laneHint').inner_text(),scenario
+       assert voice_page.evaluate("""(()=>{const row=$('laneVoice').parentElement,r=row.getBoundingClientRect();return [...row.children].every(el=>{const b=el.getBoundingClientRect();return b.width>0&&b.height>=40&&b.left>=r.left-1&&b.right<=r.right+1;});})()"""),scenario
+       if scenario=='wrong-language':
+          voice_page.evaluate("""()=>{window.speechFixtures=[{lang:'en-GB',name:'Newly installed voice',localService:true}];window.voiceClock+=1500;gpsWatch[0][0]({timestamp:voiceClock,coords:{longitude:101.7,latitude:3.10025,accuracy:7,speed:5,heading:0}});}""")
+          assert button.inner_text()=='Voice on'
+          assert button.get_attribute('title')==''
+          assert voice_page.evaluate("fixtureVoiceCalls.length && fixtureVoiceCalls.every(x=>x.name==='Newly installed voice')")
+       button.click()
+       assert button.inner_text()=='Voice off'
+       assert button.get_attribute('aria-pressed')=='false'
+       assert button.get_attribute('title')==''
+       more.click()
+       assert button.is_hidden() and more.get_attribute('aria-expanded')=='false',scenario
+    voice_ctx.close()
+ print('PASS: staged Android driving prompts only use matching on-device voices',flush=True)
+ if '--voice-only' in sys.argv:
+    sys.exit(0)
  ctx,page,errors,nav,calls=setup()
  page.wait_for_function("mapReady===true",timeout=18000)
  # RC172: measure actual rendered geometry at phone size, not merely CSS strings.
@@ -297,6 +616,114 @@ with sync_playwright() as pw:
     assert 'not published' in page.locator('#tgPlatformLabel').inner_text() and not page.locator('#tgPlatformValue').inner_text().strip()
     assert len(nav)==1 and calls==[] and not errors,(nav,calls,errors)
     ctx.close()
+ # The online Locate pin must relinquish ownership to the offline watcher.
+ ctx,page,errors,nav,calls=setup(native=True)
+ page.set_viewport_size({'width':1024,'height':844})
+ page.wait_for_function('mapReady===true')
+ page.evaluate("""()=>{setMode('drive');$('from').value='3.1, 101.7';$('to').value='3.11, 101.71';document.querySelector('input[name=tollMode][value=normal]').checked=true;window.fixtureRouteChecks=0;driveRequest=async(o,d)=>{fixtureRouteChecks++;const points=[o,[101.705,3.106],d];return [{provider:'Fixture',distance:1450,duration:250,geometry:{type:'LineString',coordinates:points},legs:[{steps:[]}]}];};}""")
+ page.locator('#routeBtn').click()
+ page.wait_for_function("driveRoutes.length===1&&!!$('routeResults').querySelector('[data-route-index]')")
+ page.evaluate("window.routeBeforeLocate=driveRoutes[0];window.originBeforeLocate=fromCoord;")
+ page.locator('#locate').click()
+ from time import monotonic
+ stop_at=monotonic()+5
+ while not page.permission_requests and monotonic()<stop_at:page.wait_for_timeout(40)
+ assert len(page.permission_requests)==1
+ page.evaluate(f'AndroidMapHome.locationPermissionResult({page.permission_requests[0]},true)')
+ page.wait_for_function('gpsOneShots.length===1')
+ page.evaluate("gpsOneShots[0][0]({timestamp:Date.now(),coords:{latitude:3.1,longitude:101.705,accuracy:7}})")
+ page.wait_for_function('!!androidLocateMarker')
+ assert page.evaluate('driveRoutes[0]===routeBeforeLocate&&fromCoord===originBeforeLocate')
+ page.evaluate("window.previousLocate=androidLocateMarker;window.mapBeforeHandoff=map;window.originBeforeHandoff=fromCoord;AndroidMapHome.connection(false)")
+ page.wait_for_function('gpsWatch.length===1')
+ page.evaluate('giveFix(0,101.712)')
+ page.wait_for_function('!!window.__androidGpsMarker')
+ assert page.evaluate("!previousLocate.getElement().isConnected&&window.__androidGpsMarker.getElement().isConnected&&map===mapBeforeHandoff&&fromCoord===originBeforeHandoff"),page.evaluate("({old:previousLocate.getElement().isConnected,newPin:window.__androidGpsMarker.getElement().isConnected})")
+ page.evaluate('AndroidMapHome.connection(true)')
+ assert page.evaluate("map===mapBeforeHandoff&&mapReady&&!previousLocate.getElement().isConnected&&window.__androidGpsMarker===null&&gpsWatch.length===1&&gpsStopped.length===1&&driveRoutes[0]===routeBeforeLocate&&fromCoord===originBeforeLocate&&fixtureRouteChecks===1")
+ assert len(nav)==1 and calls==[] and not errors,(nav,calls,errors)
+ ctx.close()
+ # A route preview must not block Locate or Expand map on mobile.
+ for width,height in ((320,568),(390,844),(740,360),(568,320)):
+    ctx,page,errors,nav,calls=setup(native=True)
+    page.set_viewport_size({'width':width,'height':height})
+    page.wait_for_function('mapReady===true')
+    page.evaluate("""()=>{setMode('drive');$('from').value='3.1, 101.7';$('to').value='3.11, 101.71';document.querySelector('input[name=tollMode][value=normal]').checked=true;window.fixtureRouteChecks=0;driveRequest=async(o,d)=>{fixtureRouteChecks++;const points=[o,[101.705,3.106],d];return [{provider:'Fixture',distance:1450,duration:250,geometry:{type:'LineString',coordinates:points},legs:[{steps:[]}]}];};}""")
+    page.locator('#routeBtn').click()
+    page.wait_for_function("driveRoutes.length===1&&!!$('routeResults').querySelector('[data-route-index]')")
+    page.evaluate("window.routeBeforeLocate=driveRoutes[0];window.originBeforeLocate=fromCoord;")
+    clickable=page.evaluate("""()=>Object.fromEntries(['locate','laneOpen','weatherPill','mapViewBtn'].map(id=>{const e=$(id),r=e.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return [id,e.contains(top)?id:top?.id||top?.tagName];}))""")
+    assert all(key==value for key,value in clickable.items()),clickable
+    if width>height:
+       assert page.locator('.map-wrap').bounding_box()['height']>=186
+       assert page.locator('.sidebar').bounding_box()['height']>=120
+       page.locator('[data-route-index="0"]').click()
+       assert page.locator('[data-route-index="0"]').get_attribute('aria-pressed')=='true'
+    page.locator('#mapViewBtn').click()
+    page.wait_for_function("document.querySelector('.app').classList.contains('map-expanded')")
+    page.locator('#locate').click()
+    page.wait_for_function("$('locate').disabled")
+    page.evaluate("mapAvailability('failed')")
+    assert page.locator('#mapRescue').is_visible() or page.locator('#mapRescueFromLoading').is_visible()
+    assert len(nav)==1 and calls==[] and not errors,(nav,calls,errors)
+    ctx.close()
+ # Repeated taps on the same pending drive search should not repeat provider work.
+ ctx,page,errors,nav,calls=setup(native=True,touch=True)
+ page.wait_for_function('mapReady===true')
+ page.evaluate("""()=>{setMode('drive');$('from').value='3.1, 101.7';$('to').value='3.11, 101.71';document.querySelector('input[name=tollMode][value=normal]').checked=true;window.pendingDriveFixtures=[];driveRequest=(o,d,avoid,signal)=>new Promise(resolve=>{const c=[o,[101.707,3.106],d];pendingDriveFixtures.push({target:d,avoid,signal,complete:()=>resolve([{provider:'Fixture',distance:1500,duration:250,geometry:{type:'LineString',coordinates:c},legs:[{steps:[]}]}])});});}""")
+ page.locator('#routeBtn').tap()
+ page.wait_for_function('pendingDriveFixtures.length===1')
+ page.locator('#routeBtn').tap()
+ page.wait_for_timeout(200)
+ assert page.evaluate('pendingDriveFixtures.length===1&&!pendingDriveFixtures[0].signal.aborted'),page.evaluate("pendingDriveFixtures.map(x=>x.signal.aborted)")
+ page.evaluate("document.querySelector('input[name=tollMode][value=avoid]').checked=true")
+ page.locator('#routeBtn').tap()
+ page.wait_for_function('pendingDriveFixtures.length===2&&pendingDriveFixtures[1].avoid')
+ assert page.evaluate('pendingDriveFixtures[0].signal.aborted')
+ page.locator('#to').fill('3.12, 101.72')
+ page.locator('#routeBtn').tap()
+ page.wait_for_function('pendingDriveFixtures.length===3')
+ page.evaluate('pendingDriveFixtures.forEach(x=>x.complete())')
+ page.wait_for_function('driveRoutes.length===1')
+ assert page.evaluate('pendingDriveFixtures[1].signal.aborted&&Math.abs(driveRoutes[0].geometry.coordinates.at(-1)[0]-101.72)<1e-7')
+ assert len(nav)==1 and calls==[] and not errors,(nav,calls,errors)
+ ctx.close()
+ # A repeated rail search must not restart pending schedules or replace the visible backup.
+ ctx,page,errors,nav,calls=setup(native=True,touch=True)
+ page.wait_for_function('mapReady===true')
+ page.evaluate("""()=>{setMode('rail');$('from').value='3.123623, 101.727809';$('to').value='3.113, 101.663';window.pendingRailFixtures=[];requestTransit=(o,d,depart,signal)=>new Promise(resolve=>{const j=RailBackup.alternatives(o,d,{exclude:['SA']})[0],now=Math.floor(Date.now()/1000)+8*3600;Object.assign(j,{option:'rail',depart:now,arrive:now+2100,minutes:35,waitingMinutes:4});j.legs.forEach((l,i)=>Object.assign(l,{departure:now+i*300,arrival:now+(i+1)*300,operator:'Fixture rail'}));pendingRailFixtures.push({depart,signal,complete:()=>resolve({options:[j],feeds:['Fixture']})});});}""")
+ page.locator('#railRouteBtn').tap()
+ page.wait_for_function("pendingRailFixtures.length===1&&!!$('scheduleState')")
+ page.evaluate("window.backupBeforeSecondTap=$('scheduleState')")
+ page.locator('#railRouteBtn').tap()
+ page.wait_for_timeout(250)
+ assert page.evaluate("pendingRailFixtures.length===1&&!pendingRailFixtures[0].signal.aborted&&$('scheduleState')===backupBeforeSecondTap"),page.evaluate("({calls:pendingRailFixtures.length,aborted:pendingRailFixtures[0].signal.aborted,backupSame:$('scheduleState')===backupBeforeSecondTap})")
+ page.evaluate("$('departAt').value='2026-12-11T18:00'")
+ page.locator('#railRouteBtn').tap()
+ page.wait_for_function("pendingRailFixtures.length===2&&pendingRailFixtures[1].depart==='2026-12-11T18:00'")
+ page.evaluate('pendingRailFixtures.forEach(x=>x.complete())')
+ page.wait_for_function("!!$('railRouteResults').querySelector('.transit-choice')")
+ assert page.evaluate('pendingRailFixtures[0].signal.aborted&&!pendingRailFixtures[1].signal.aborted')
+ assert len(nav)==1 and not errors,(nav,errors)
+ ctx.close()
+ # The map-first homepage must keep Expand map separately tappable from rescue even with no route.
+ style['sources']['cached-fixture']['attribution']='Fixture map attribution'
+ for width,height in ((320,568),(390,844),(740,360)):
+    ctx,page,errors,nav,calls=setup(native=True,touch=True)
+    page.set_viewport_size({'width':width,'height':height})
+    page.wait_for_function('mapReady===true')
+    assert not page.locator('#mapRescueOpen').is_visible()
+    assert page.locator('#mapRecoverySettings').count()==1
+    page.locator('.maplibregl-ctrl-attrib').wait_for(state='visible')
+    controls=page.evaluate("""()=>Object.fromEntries(['mapViewBtn'].map(id=>{const e=$(id),r=e.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return [id,e.contains(top)?id:top?.id||top?.tagName];}))""")
+    assert all(k==v for k,v in controls.items()),controls
+    page.locator('#mapViewBtn').tap()
+    page.wait_for_function("document.querySelector('.app').classList.contains('map-expanded')")
+    page.locator('#mapViewBtn').tap()
+    page.wait_for_function("!document.querySelector('.app').classList.contains('map-expanded')")
+    assert page.evaluate('mapReady&&gpsWatch.length===0') and len(nav)==1 and calls==[] and not errors,(nav,calls,errors)
+    ctx.close()
+ style['sources']['cached-fixture'].pop('attribution')
  # RC173 native permission handshake: simulated Activity response, not OS permission testing.
  ctx,page,errors,nav,calls=setup(native=True)
  page.wait_for_function('mapReady===true')
@@ -947,4 +1374,4 @@ with sync_playwright() as pw:
  assert page.evaluate('gpsWatch.length===3&&gpsStopped.length===2')
  assert not errors,errors
  b.close()
-print('PASS: map-first entry, cached route/GPS continuity, direct offline route guards, retained transit replan and GPS across reconnection, cancelled late driving/walking/cycling replacements, interrupted initial driving, walking, wheelchair, cycling, motorcycle and timetable searches, retained selected rail-reference GPS, cached cold startup, in-place reconnect, fallback GPS lifecycle and permission refusal, efficient 3D ribbon drawing, bounded driving GPS matching, recovery of optional 3D road detail, compact visible 3D sign caching, safe Android map status, coalesced Android map resizing, opt-in battery rendering resolution, in-place graphics context recovery, one-watcher GPS handoff, cycling GPS foreground lifecycle, clearly labeled last-known Locate position, fresh GPS handoff from the pre-map fallback panel, discarded one-shot Locate results after disconnection, retained the walking preview during stale GPS-origin replacement, clear Android offline search guidance without download prompts, non-overlapping offline mobile controls, cancelled stale Android transit walking-path hydration, preserved prior walking links through a manual refresh, fresh GPS re-centering on a second offline Locate tap, stable offline GPS reacquisition after a silent gap, a clear offline weather panel without indefinite loading, direct Android phone route-card scrolling, and station guidance honoring wheelchair preferences.')
+print('PASS: map-first entry, cached route/GPS continuity, direct offline route guards, retained transit replan and GPS across reconnection, cancelled late driving/walking/cycling replacements, interrupted initial driving, walking, wheelchair, cycling, motorcycle and timetable searches, retained selected rail-reference GPS, cached cold startup, in-place reconnect, fallback GPS lifecycle and permission refusal, efficient 3D ribbon drawing, bounded driving GPS matching, recovery of optional 3D road detail, compact visible 3D sign caching, safe Android map status, coalesced Android map resizing, opt-in battery rendering resolution, in-place graphics context recovery, one-watcher GPS handoff, cycling GPS foreground lifecycle, clearly labeled last-known Locate position, fresh GPS handoff from the pre-map fallback panel, discarded one-shot Locate results after disconnection, retained the walking preview during stale GPS-origin replacement, clear Android offline search guidance without download prompts, non-overlapping offline mobile controls, cancelled stale Android transit walking-path hydration, preserved prior walking links through a manual refresh, fresh GPS re-centering on a second offline Locate tap, stable offline GPS reacquisition after a silent gap, a clear offline weather panel without indefinite loading, direct Android phone route-card scrolling, station guidance honoring wheelchair preferences, a single current-location pin across connectivity changes, reachable portrait/landscape driving-preview controls, no duplicate pending drive or timetable lookup, and distinct Expand and rescue controls on the homepage.')

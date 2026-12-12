@@ -16,5 +16,12 @@ with sync_playwright() as pw:
  page.evaluate('emit(101.7,3.1002,4000,100)');assert 'insufficient' in page.locator('#laneHint').inner_text()
  page.evaluate('emit(101.7,3.1002,4000,5)');assert 'consistent position' in page.locator('#laneHint').inner_text()
  page.evaluate('emit(101.7,3.1003,4000,5)');assert 'GPS guidance' in page.locator('#laneHint').inner_text()
- page.locator('#laneClose').click();assert page.evaluate('starts===1 && stops===1');assert not errors,errors;b.close()
+ page.evaluate('clock-=60000;emit(101.7,3.1003,1000,5)');assert 'consistent position' in page.locator('#laneHint').inner_text()
+ page.evaluate('emit(101.7,3.1004,1000,5)');assert 'GPS guidance' in page.locator('#laneHint').inner_text()
+ page.locator('#laneClose').click();assert page.evaluate('starts===1 && stops===1')
+ page.evaluate("""()=>{navigator.geolocation.watchPosition=()=>{throw Error('provider unavailable')};MarauderLanes.start();}""")
+ assert 'Unable to start GPS' in page.locator('#laneHint').inner_text();assert page.locator('#laneGps').inner_text()=='Start GPS guidance'
+ page.evaluate("""()=>{navigator.geolocation.watchPosition=(cb,err)=>{starts++;err({code:1});return 12};document.getElementById('laneGps').click();}""")
+ assert 'permission denied' in page.locator('#laneHint').inner_text();assert page.locator('#laneGps').inner_text()=='Start GPS guidance';assert page.evaluate('starts===2&&stops===2')
+ assert not errors,errors;b.close()
 print('RC49 online GPS fixture: stale poor fix ignored, genuine poor fix pauses guidance, two recent fixes restore guidance')

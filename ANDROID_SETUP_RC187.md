@@ -1,0 +1,10 @@
+# RC187 — Map presentation and search result ranking
+
+Based on the exact RC186 local archive. Retains compact driving guidance. No GitHub upload, CI build or production deployment.
+
+- Current-location marker enlarged to 22 CSS pixels, blue dot, finite spreading pulse with reduced-motion support; preserves renderer positioning transforms. Fresh, moving GPS course or absolute compass data may show a map-aligned arrow. No new sensor permission requested; relative/unavailable heading is not fabricated. Direction hides after the fix becomes stale, and the marker indicates last known location. Offline GPS uses the same presentation. This is a visual pulse, not a geographically scaled accuracy circle.
+- Terrain/buildings info closes automatically two seconds after tapping its toggle. Manual information remains accessible via the information summary. Underlying terrain state and warnings remain intact.
+- Healthy-map recovery button is hidden; manual fallback is available in Settings > Map display > Map recovery, or on an unsuccessful render. Toolbar spacing is tightened while preserving 44 CSS pixel touch targets.
+- Search ranking separates explicit rail queries from general address/place queries; exact matches and closer exact duplicates rank ahead of loosely matching results. Bundled rail records retain their mode metadata. If online search fails with only bundled/saved matches, suggestions identify that limitation. Existing provider endpoints and quota policy are retained; no live address coverage verified, and ranking cannot create missing places. Provider integration diagnosis, route-label overlap, attribution and an actual scaled GPS accuracy circle remain open.
+
+Verification: 599/599 Node regression tests; 18/18 local self-test stages; public preflight (12 pages, 73 cache files, 224 references); actual public and staged Android marker/relief/search fixtures, compact driving fixture, native permission handshake, route sheet, Locate and resize isolation, mocked provider searches and terrain checks passed. Local renderer distribution and Android SDK unavailable; full MapLibre, compilation and physical GPS/compass testing remain pending.

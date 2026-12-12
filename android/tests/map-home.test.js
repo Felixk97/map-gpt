@@ -64,3 +64,21 @@ test('late callbacks and other route epochs cannot suppress new journey presenta
  assert.equal(state.valid(old.token,8,'routeResults'),false);assert.equal(state.valid(newer.token,9,'railRouteResults'),true);
  const other=state.present(9,'routeResults');assert.equal(other.expand,true);assert.equal(other.scroll,true);
 });
+
+test('successful search cache is location, mode and query scoped, bounded and expiring',()=>{
+ let t=10;const c=H.createSearchCache({ttl:30,max:2,clock:()=>t});const k=c.key(' KL Sentral ','tips','rail',[101.1234,3.2341]);assert.equal(k,c.key('kl sentral','tips','rail',[101.1234,3.2341]));assert.notEqual(k,c.key('kl sentral','tips','drive',[101.1234,3.2341]));assert.notEqual(k,c.key('kl sentral','tips','rail',[101.1244,3.2341]));
+ c.put(k,[]);assert.equal(c.get(k),null);c.put(k,[{name:'KL Sentral'}]);assert.deepEqual(c.get(k),[{name:'KL Sentral'}]);c.put('b',[1]);c.put('c',[2]);assert.equal(c.get(k),null);t=40;assert.equal(c.get('b'),null);c.clear();assert.equal(c.get('c'),null);
+});
+test('a gesture while the first route result is pending survives its arrival',()=>{
+ const state=H.createResultPresentation(),old=state.present(1,'routeResults');
+ state.manual(2,'sheet');assert.equal(state.valid(old.token,1,'routeResults'),false);
+ assert.equal(state.present(2,'routeResults').expand,false);
+ assert.equal(state.present(3,'routeResults').expand,true);
+ state.manual(4,'scroll');
+ const first=state.present(4,'railRouteResults');assert.equal(first.expand,true);assert.equal(first.scroll,false);
+});
+
+test("native bridge detection is release independent and browser safe",()=>{
+ for(const n of [171,183,184,185,200,1000])assert.equal(H.isNativeAndroid("Mozilla Android MaraudersMapAndroid/"+n),true);
+ for(const ua of ["Android Chrome", "iPhone Safari", "MaraudersMapAndroid/", "NotMaraudersMapAndroid/185", "MaraudersMapAndroid/foo"])assert.equal(H.isNativeAndroid(ua),false);
+});

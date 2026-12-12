@@ -114,6 +114,17 @@ with sync_playwright() as pw:
     page.locator('#routeCueDiagram').wait_for()
     assert 'Upcoming turn' in page.locator('#routeCueDiagram').inner_text()
     assert 'no verified lanes' in page.locator('#routeCueDiagram').inner_text()
+    # A device clock correction must retire stale guidance without restarting GPS.
+    page.evaluate('''()=>{window.adjustedClock=Date.now()-3600000;Date.now=()=>adjustedClock;
+      window.freshSavedFix=()=>gpsWatch({coords:{longitude:101.70285,latitude:3.1,accuracy:7,speed:11,heading:90},timestamp:Date.now()});
+      freshSavedFix();}''')
+    assert page.locator('#routeCueDiagram').is_hidden(), 'pre-correction turn cue stayed visible'
+    assert 'recovering' in page.locator('#gpsStatus').text_content()
+    page.evaluate('adjustedClock+=1500;freshSavedFix()')
+    page.locator('#routeCueDiagram').wait_for()
+    assert 'matched to saved path' in page.locator('#gpsStatus').text_content()
+    assert page.evaluate('gpsStarts===1&&gpsStops===0')
+    page.evaluate('adjustedClock+=1000')
     page.evaluate("""()=>gpsWatch({coords:{longitude:101.70285,latitude:3.1,accuracy:90,speed:11,heading:90},timestamp:Date.now()})""")
     assert page.locator('#routeCueDiagram').is_hidden()
     page.locator('#gpsStop').click()

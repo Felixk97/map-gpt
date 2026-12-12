@@ -48,3 +48,58 @@
 
 /* RC110: compact secondary navigation controls, accessible touch targets. */
 #navProviderOptions{margin-top:8px;padding:6px;border:1px solid #a4b3c5;border-radius:8px}#navProviderOptions summary{cursor:pointer;padding:8px;min-height:24px}#navProviderOptions .nav-view-actions{margin-top:5px}@media(max-width:760px){.amap-nav .nav-main-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.amap-nav .nav-main-actions #laneGps{grid-column:1/-1;min-height:44px}.amap-nav .nav-main-actions button{min-height:44px;width:100%;white-space:normal}.amap-nav #navExtra button{min-height:44px}}
+
+/* RC186 map-first guidance. Small default diagram, independently expandable.
+   Warnings, Stop guidance and the native emergency dialler remain available. */
+#lanePanel .nav-top{background:transparent;box-shadow:none;align-items:flex-start;border-radius:0;gap:0;max-height:47%;overscroll-behavior:contain;pointer-events:none}
+#lanePanel .nav-top>*{box-sizing:border-box;width:100%;pointer-events:auto}
+#lanePanel .nav-banner{border-radius:12px 12px 0 0;min-height:72px;padding:8px 9px;box-shadow:0 3px 10px #15283d26}
+#lanePanel .nav-top #junctionView{position:relative;align-self:flex-start;width:min(144px,100%);margin:4px 0 0;border:0;border-radius:9px;background:#26384b;box-shadow:0 3px 10px #15283d33;overflow:hidden}
+#lanePanel #junctionView>svg{display:block;width:100%;height:clamp(52px,9vh,80px)!important;max-height:none!important;pointer-events:none}
+#lanePanel #junctionView small{font-size:9px;line-height:1.15;padding:3px 5px;background:#26384b;color:#e5efff}
+#lanePanel #junctionView .junction-size{position:absolute;inset:0 0 17px;display:flex;align-items:flex-end;justify-content:flex-end;width:100%;min-height:44px;padding:4px 6px;border:0;border-radius:0;background:transparent;color:#fff;text-shadow:0 1px 3px #000;font:600 10px system-ui;cursor:pointer}
+#lanePanel #junctionView .junction-size:focus-visible{outline-offset:-3px}
+#lanePanel .nav-top #junctionView[data-expanded=true]{width:100%}
+#lanePanel #junctionView[data-expanded=true]>svg{height:clamp(76px,17vh,144px)!important}
+#lanePanel .nav-bottom{padding:6px 8px;max-height:34%;overflow:auto;overscroll-behavior:contain}
+#lanePanel .nav-destination{flex-wrap:nowrap;gap:5px;margin-bottom:4px;padding-bottom:3px;min-height:20px}
+#lanePanel .nav-destination #navDestination{flex:1 1 0;min-width:0;font-size:11px}
+#lanePanel .nav-destination #navArrival{font-size:11px;white-space:nowrap;flex:none}
+#lanePanel .nav-main-actions .em-trigger{flex:none;min-width:44px;white-space:nowrap!important;font-size:10px!important;padding:5px 6px!important}
+#lanePanel .nav-metrics{gap:4px;grid-template-columns:1.1fr 1fr 1fr}
+#lanePanel .nav-metrics small{margin:0;font-size:9px}
+#lanePanel .nav-metrics #navDuration{font-size:24px;line-height:1.1}
+#lanePanel .nav-metrics b{font-size:12px}
+#lanePanel .nav-main-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(58px,auto) auto;gap:5px;margin:5px 0 0;position:sticky;top:0;z-index:1;background:#fff}
+#lanePanel .nav-main-actions #laneGps,#lanePanel .nav-main-actions #navDetails{grid-column:auto;min-width:0;min-height:44px;width:100%;padding:5px 8px;font-size:12px;white-space:normal}
+#lanePanel .nav-progress-horizontal{margin-top:5px;height:3px}
+#lanePanel #laneHint{margin:3px 0;font-size:10px;line-height:1.25}
+#lanePanel .nav-gps-quality{margin-top:3px;font-size:10px}
+#lanePanel #navExtra .nav-caption{background:#eef3fa;color:#18334d;border-radius:7px;padding:4px 6px;gap:4px}
+#lanePanel #navExtra .nav-caption small{color:#18334d;font-size:10px}
+#lanePanel #navExtra .nav-caption button{min-height:44px;background:#2156bd;color:#fff}
+#lanePanel .nav-secondary-actions{display:flex;gap:5px;margin-top:5px}
+#lanePanel .nav-secondary-actions button{flex:1;min-height:44px;background:#edf3fa;border:0;border-radius:8px;color:#18334d;font-weight:650}
+#lanePanel .nav-secondary-actions button[aria-pressed=true]{background:#244d85;color:#fff}
+#lanePanel .nav-bottom:has(#navDetails[aria-expanded=true],#navSpeedWarning:not([hidden]),#navRoadAlert:not([hidden]),#navConnection:not([hidden]),#navLimitAhead:not([hidden]),#navTrafficOffer:not([hidden]),#navNextLeg:not([hidden])){max-height:48%}
+@media(max-width:760px), (max-width:1024px) and (pointer:coarse) and (orientation:portrait){
+ #lanePanel .nav-top{max-height:44%;width:calc(100% - 58px)}
+ #lanePanel .nav-bottom{max-height:30%}
+ #lanePanel .nav-bottom:has(#navDetails[aria-expanded=true],#navSpeedWarning:not([hidden]),#navRoadAlert:not([hidden]),#navConnection:not([hidden]),#navLimitAhead:not([hidden]),#navTrafficOffer:not([hidden]),#navNextLeg:not([hidden])){max-height:48%}
+ #lanePanel .nav-mobile-right{bottom:calc(30% + 6px);top:auto;gap:4px}
+ #lanePanel:has(#navDetails[aria-expanded=true]) .nav-mobile-right{bottom:calc(48% + 6px)}
+ #lanePanel .overview-track{height:clamp(24px,7vh,56px);margin:0 10px}
+ #lanePanel .nav-mobile-right button{min-height:44px}
+ #lanePanel #laneDistance{font-size:clamp(26px,8vw,34px)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #lanePanel.lane-panel,.app.details-expanded #lanePanel.lane-panel{inset:8px;width:auto}
+ #lanePanel .nav-top{max-width:min(46vw,330px);max-height:calc(100% - 12px)}
+ #lanePanel .nav-bottom{position:absolute;left:auto;right:0;bottom:0;width:min(40vw,300px);max-height:68%;max-width:none}
+ #lanePanel .nav-bottom:has(#navDetails[aria-expanded=true]){max-height:75%}
+ #lanePanel .nav-mobile-right{bottom:auto;top:4px;right:56px;flex-direction:row;align-items:center}
+ #lanePanel .overview-track{height:36px;margin:0 7px}
+ #lanePanel .traffic-snapshot-label{margin:0;font-size:9px}
+ #lanePanel #junctionView>svg{height:52px!important}
+ #lanePanel #junctionView[data-expanded=true]>svg{height:88px!important}
+}

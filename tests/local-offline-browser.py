@@ -7,7 +7,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 worker=(root/'offline-worker.js').read_text()
-cache=re.search(r"CACHE='([^']+)'",worker)[1]
+cache=re.search(r"\bCACHE='([^']+)'",worker)[1]
 count=len(re.findall(r"'[^']+'",re.search(r'FILES=(\[[^\]]+\])',worker)[1]))
 state={'fail_home':False}
 class Quiet(SimpleHTTPRequestHandler):
@@ -31,15 +31,22 @@ try:
         p.evaluate("async()=>{await navigator.serviceWorker.register('./offline-worker.js');await navigator.serviceWorker.ready;}")
         p.wait_for_function('navigator.serviceWorker.controller!==null')
         assert p.evaluate('async ([name,count])=>(await (await caches.open(name)).keys()).length===count',[cache,count])
+        assert p.evaluate('async name=>{const r=await (await caches.open(name)).match(new URL("assets/offline-area-ui.js",location.href));return (await r.text()).includes("marauder-offline-area-selection.v1");}',cache)
         p.evaluate("localStorage.setItem('local-test-checkpoint','retained')")
         context.set_offline(True)
         for url in ['offline-nav.html','offline-nav.html?source=test','offline-rail.html','offline.html','']:
             p.goto(base+url,wait_until='domcontentloaded')
             assert p.evaluate("localStorage.getItem('local-test-checkpoint')")=='retained'
             assert 'ERR_' not in p.title()
-        assert p.locator('#routeLibrary').is_visible()
+        assert p.locator('#areaStatus').is_visible()
+        p.goto(base+'stations.html',wait_until='domcontentloaded')
+        assert p.locator('#results details').count()==40
+        p.locator('#results summary').first.click()
+        p.locator('#more').click()
+        assert p.locator('#results details').count()==80
+        assert p.locator('#results details').first.get_attribute('open') is not None
         context.set_offline(False);state['fail_home']=True
-        p.goto(base+'index.html',wait_until='domcontentloaded');assert p.locator('#routeLibrary').is_visible()
+        p.goto(base+'index.html',wait_until='domcontentloaded');assert p.locator('#areaStatus').is_visible()
         b.close()
     print(f'{engine}: actual offline cache installation ({count} files), reload, query links, preserved local state and 503 fallback passed')
 finally:server.shutdown();server.server_close()
